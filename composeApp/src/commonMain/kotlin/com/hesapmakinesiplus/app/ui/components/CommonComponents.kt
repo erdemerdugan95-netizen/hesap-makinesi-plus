@@ -698,7 +698,7 @@ private fun NavSettingsGearIcon(color: Color) {
         val toothLen = w * 0.10f
         for (i in 0 until 8) {
             val angle = i * 45.0
-            val rad = Math.toRadians(angle)
+            val rad = angle * kotlin.math.PI / 180.0
             val cosA = kotlin.math.cos(rad).toFloat()
             val sinA = kotlin.math.sin(rad).toFloat()
             drawLine(
