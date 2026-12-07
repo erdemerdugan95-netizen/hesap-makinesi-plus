@@ -18,13 +18,6 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tan
 
-enum class MathErrorType {
-    DIVISION_BY_ZERO,
-    DOMAIN_ERROR,
-    SYNTAX_ERROR,
-    OVERFLOW
-}
-
 sealed interface MathEvalResult {
     data class Success(
         val value: Double,

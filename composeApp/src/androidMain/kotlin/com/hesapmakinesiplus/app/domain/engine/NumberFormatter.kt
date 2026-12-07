@@ -9,7 +9,7 @@ import java.text.DecimalFormatSymbols
 import java.util.Locale
 import kotlin.math.abs
 
-object NumberFormatter {
+actual object NumberFormatter {
 
     private val trSymbols = DecimalFormatSymbols(Locale.forLanguageTag("tr-TR")).apply {
         groupingSeparator = '.'
@@ -21,10 +21,10 @@ object NumberFormatter {
         decimalSeparator = '.'
     }
 
-    fun decimalSeparator(language: AppLanguage): Char =
+    actual fun decimalSeparator(language: AppLanguage): Char =
         if (language == AppLanguage.TURKISH) ',' else '.'
 
-    fun groupingSeparator(language: AppLanguage): Char =
+    actual fun groupingSeparator(language: AppLanguage): Char =
         if (language == AppLanguage.TURKISH) '.' else ','
 
     private val SCI_UPPER_THRESHOLD = BigDecimal("1E16")
@@ -35,10 +35,10 @@ object NumberFormatter {
      * Cleans IEEE-754 floating point artifacts (e.g., 0.1 + 0.2 = 0.30000000000000004 -> 0.3)
      * and formats with locale thousand separators.
      */
-    fun formatNumber(
+    actual fun formatNumber(
         value: Double,
-        language: AppLanguage = AppLanguage.TURKISH,
-        maxFractionDigits: Int = 10
+        language: AppLanguage,
+        maxFractionDigits: Int
     ): String {
         if (value.isNaN() || value.isInfinite()) return "Error"
         val cleaned = cleanDouble(value)
@@ -74,10 +74,10 @@ object NumberFormatter {
         return df.format(scaled)
     }
 
-    fun formatCurrency(
+    actual fun formatCurrency(
         value: Double,
-        language: AppLanguage = AppLanguage.TURKISH,
-        fractionDigits: Int = 2
+        language: AppLanguage,
+        fractionDigits: Int
     ): String {
         if (value.isNaN() || value.isInfinite()) return "0"
         val cleaned = cleanDouble(value)
@@ -108,7 +108,7 @@ object NumberFormatter {
     /**
      * Parses a user-entered string from a text field (e.g., "3.5", "3,5", "1.234,56", "1,234.56").
      */
-    fun parseInput(raw: String): Double? =
+    actual fun parseInput(raw: String): Double? =
         parseBigDecimalInput(raw)?.toDouble()?.takeIf { !it.isNaN() && !it.isInfinite() }
 
     fun parseBigDecimalInput(raw: String): BigDecimal? {

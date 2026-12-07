@@ -24,27 +24,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class ConverterSubScreen {
-    HUB,
-    CURRENCY,
-    UNIT,
-    PERCENTAGE,
-    DISCOUNT,
-    LOAN,
-    VAT
-}
-
-data class CalculatorUiState(
-    val rawExpression: String = "",
-    val lastExpression: String = "",
-    val displayResult: String = "0",
-    val previewResult: String = "",
-    val justEvaluated: Boolean = false,
-    val errorType: MathErrorType? = null,
-    val isScientific: Boolean = false,
-    val isInverseTrig: Boolean = false
-)
-
 class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application as HesapMakinesiApp
@@ -365,8 +344,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun reformatCurrentDisplay() {
         val state = _calcState.value
         val lang = language.value
-        if (state.errorType != null) {
-            _calcState.value = state.copy(displayResult = errorText(state.errorType, stringsFor(lang)))
+        val err = state.errorType
+        if (err != null) {
+            _calcState.value = state.copy(displayResult = errorText(err, stringsFor(lang)))
             return
         }
         if (state.justEvaluated && state.rawExpression.isNotEmpty()) {
