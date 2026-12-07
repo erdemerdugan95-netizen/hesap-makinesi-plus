@@ -84,53 +84,35 @@ fun AmbientBackground(
             val w = size.width
             val h = size.height
 
-            // Top-left sweeping lavender waves
+            // Top-left soft lavender glow (smooth multi-stop falloff with no hard edges)
+            val topLeftRadius = maxOf(w, h) * 0.42f
+            val topLeftCenter = Offset(w * 0.08f, h * 0.03f)
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(
-                        palette.waveBlobPrimary.copy(alpha = if (palette.isDark) 0.55f else 0.72f),
-                        palette.waveBlobSecondary.copy(alpha = if (palette.isDark) 0.25f else 0.42f),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.10f, h * 0.04f),
-                    radius = w * 0.62f
+                    0.0f to palette.waveBlobPrimary.copy(alpha = if (palette.isDark) 0.42f else 0.50f),
+                    0.40f to palette.waveBlobSecondary.copy(alpha = if (palette.isDark) 0.20f else 0.28f),
+                    0.75f to palette.waveBlobSecondary.copy(alpha = if (palette.isDark) 0.06f else 0.08f),
+                    1.0f to Color.Transparent,
+                    center = topLeftCenter,
+                    radius = topLeftRadius
                 ),
-                radius = w * 0.62f,
-                center = Offset(w * 0.10f, h * 0.04f)
-            )
-
-            // Secondary subtle curved ribbon top-left
-            val topRibbon = Path().apply {
-                moveTo(0f, 0f)
-                lineTo(w * 0.42f, 0f)
-                cubicTo(w * 0.30f, h * 0.09f, w * 0.15f, h * 0.10f, 0f, h * 0.16f)
-                close()
-            }
-            drawPath(
-                path = topRibbon,
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        palette.waveBlobPrimary.copy(alpha = if (palette.isDark) 0.30f else 0.38f),
-                        Color.Transparent
-                    ),
-                    start = Offset(0f, 0f),
-                    end = Offset(w * 0.38f, h * 0.16f)
-                )
+                radius = topLeftRadius,
+                center = topLeftCenter
             )
 
             // Bottom-right soft lavender glow
+            val bottomRightRadius = maxOf(w, h) * 0.40f
+            val bottomRightCenter = Offset(w * 0.94f, h * 0.85f)
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(
-                        palette.waveBlobPrimary.copy(alpha = if (palette.isDark) 0.42f else 0.52f),
-                        palette.waveBlobSecondary.copy(alpha = if (palette.isDark) 0.18f else 0.28f),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.94f, h * 0.85f),
-                    radius = w * 0.55f
+                    0.0f to palette.waveBlobPrimary.copy(alpha = if (palette.isDark) 0.36f else 0.44f),
+                    0.45f to palette.waveBlobSecondary.copy(alpha = if (palette.isDark) 0.14f else 0.22f),
+                    1.0f to Color.Transparent,
+                    center = bottomRightCenter,
+                    radius = bottomRightRadius
                 ),
-                radius = w * 0.55f,
-                center = Offset(w * 0.94f, h * 0.85f)
+                radius = bottomRightRadius,
+                center = bottomRightCenter
             )
         }
         content()
