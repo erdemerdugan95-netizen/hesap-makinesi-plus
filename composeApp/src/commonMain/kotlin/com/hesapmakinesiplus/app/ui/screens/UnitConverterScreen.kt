@@ -23,7 +23,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.SwapVert
@@ -68,6 +71,7 @@ fun UnitConverterScreen(
 ) {
     val palette = LocalPlusPalette.current
     val platformServices = rememberPlatformServices()
+    val focusManager = LocalFocusManager.current
 
     var selectedCategory by rememberSaveable { mutableStateOf(UnitCategory.LENGTH) }
     val units = remember(selectedCategory) { UnitConverterEngine.unitsForCategory(selectedCategory) }
@@ -167,7 +171,11 @@ fun UnitConverterScreen(
                             }
                         },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                         textStyle = TextStyle(
                             color = palette.resultText,
                             fontSize = 32.sp,

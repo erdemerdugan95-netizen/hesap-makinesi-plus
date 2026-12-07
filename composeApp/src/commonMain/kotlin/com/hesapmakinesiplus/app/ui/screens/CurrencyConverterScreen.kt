@@ -24,7 +24,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Refresh
@@ -79,6 +82,7 @@ fun CurrencyConverterScreen(
 ) {
     val palette = LocalPlusPalette.current
     val platformServices = rememberPlatformServices()
+    val focusManager = LocalFocusManager.current
 
     var amountText by rememberSaveable { mutableStateOf("") }
     var fromCode by rememberSaveable { mutableStateOf(initialPair.first) }
@@ -228,7 +232,11 @@ fun CurrencyConverterScreen(
                             }
                         },
                         singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                         textStyle = TextStyle(
                             color = palette.resultText,
                             fontSize = 34.sp,

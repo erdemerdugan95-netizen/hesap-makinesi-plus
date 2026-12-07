@@ -1,0 +1,404 @@
+package com.hesapmakinesiplus.app.ui
+
+import com.hesapmakinesiplus.app.data.remote.MultiplatformCurrencyRepository
+import com.hesapmakinesiplus.app.domain.engine.MathErrorType
+import com.hesapmakinesiplus.app.domain.engine.MultiplatformCalculatorInputHelper
+import com.hesapmakinesiplus.app.domain.engine.MultiplatformEvalResult
+import com.hesapmakinesiplus.app.domain.engine.MultiplatformMathEngine
+import com.hesapmakinesiplus.app.domain.engine.MultiplatformNumberFormatter
+import com.hesapmakinesiplus.app.domain.model.AngleMode
+import com.hesapmakinesiplus.app.domain.model.AppLanguage
+import com.hesapmakinesiplus.app.domain.model.AppThemeMode
+import com.hesapmakinesiplus.app.domain.model.CalculatorMode
+import com.hesapmakinesiplus.app.domain.model.ExchangeRatesState
+import com.hesapmakinesiplus.app.domain.model.HistoryItem
+import com.hesapmakinesiplus.app.platform.BignumPlatformDecimalFactory
+import com.hesapmakinesiplus.app.platform.HistoryDataSource
+import com.hesapmakinesiplus.app.platform.PlatformDecimalFactory
+import com.hesapmakinesiplus.app.platform.PreferencesDataSource
+import com.hesapmakinesiplus.app.ui.components.MainTab
+import com.hesapmakinesiplus.app.ui.strings.AppStrings
+import com.hesapmakinesiplus.app.ui.strings.stringsFor
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * Shared Kotlin Multiplatform application state controller for Hesap Makinesi Plus.
+ * Uses [PlatformDecimalFactory] (`bignum 0.4.0` on iOS, 34-digit `HALF_EVEN`) and
+ * multiplatform [HistoryDataSource], [PreferencesDataSource], and [MultiplatformCurrencyRepository].
+ */
+class SharedAppController(
+    private val prefs: PreferencesDataSource,
+    private val historyDb: HistoryDataSource,
+    val currencyRepo: MultiplatformCurrencyRepository,
+    private val scope: CoroutineScope,
+    private val decimalFactory: PlatformDecimalFactory = BignumPlatformDecimalFactory
+) {
+    private val mathEngine = MultiplatformMathEngine(decimalFactory)
+    private val formatter = MultiplatformNumberFormatter(decimalFactory)
+    private val inputHelper = MultiplatformCalculatorInputHelper(decimalFactory)
+
+    val language: StateFlow<AppLanguage> = prefs.language
+    val themeMode: StateFlow<AppThemeMode> = prefs.themeMode
+    val angleMode: StateFlow<AngleMode> = prefs.angleMode
+    val hapticsEnabled: StateFlow<Boolean> = prefs.hapticsEnabled
+    val historyItems: StateFlow<List<HistoryItem>> = historyDb.history
+    val exchangeRates: StateFlow<ExchangeRatesState> = currencyRepo.state
+
+    private val _currentTab = MutableStateFlow(MainTab.CALCULATOR)
+    val currentTab: StateFlow<MainTab> = _currentTab.asStateFlow()
+
+    private val _converterSubScreen = MutableStateFlow(ConverterSubScreen.HUB)
+    val converterSubScreen: StateFlow<ConverterSubScreen> = _converterSubScreen.asStateFlow()
+
+    private val _calcState = MutableStateFlow(CalculatorUiState())
+    val calcState: StateFlow<CalculatorUiState> = _calcState.asStateFlow()
+
+    private var hasRequestedInitialRates = false
+
+    fun selectTab(tab: MainTab) {
+        _currentTab.value = tab
+    }
+
+    fun openConverterTool(tool: ConverterSubScreen) {
+        _converterSubScreen.value = tool
+        if (tool == ConverterSubScreen.CURRENCY && !hasRequestedInitialRates) {
+            hasRequestedInitialRates = true
+            refreshCurrencies()
+        }
+    }
+
+    fun backToConvertersHub() {
+        _converterSubScreen.value = ConverterSubScreen.HUB
+    }
+
+    fun setLanguage(lang: AppLanguage) {
+        prefs.setLanguage(lang)
+        reformatCurrentDisplay()
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        prefs.setThemeMode(mode)
+    }
+
+    fun toggleAngleMode() {
+        val next = if (angleMode.value == AngleMode.DEG) AngleMode.RAD else AngleMode.DEG
+        prefs.setAngleMode(next)
+        recomputeLivePreview(_calcState.value.rawExpression)
+    }
+
+    fun setHapticsEnabled(enabled: Boolean) {
+        prefs.setHapticsEnabled(enabled)
+    }
+
+    fun toggleScientificMode() {
+        _calcState.update { it.copy(isScientific = !it.isScientific) }
+    }
+
+    fun toggleInverseTrig() {
+        _calcState.update { it.copy(isInverseTrig = !it.isInverseTrig) }
+    }
+
+    fun onDigit(digit: String) {
+        _calcState.update { state ->
+            val base = if (state.justEvaluated || state.errorType != null) "" else state.rawExpression
+            val nextRaw = if (base == "0" && digit != "0") digit else if (base == "0" && digit == "0") "0" else base + digit
+            buildUpdatedState(
+                rawExpression = nextRaw,
+                lastExpression = if (state.justEvaluated) "" else state.lastExpression,
+                justEvaluated = false,
+                isScientific = state.isScientific,
+                isInverseTrig = state.isInverseTrig
+            )
+        }
+    }
+
+    fun onDecimal() {
+        _calcState.update { state ->
+            val nextRaw = inputHelper.appendDecimal(
+                rawExpression = state.rawExpression,
+                justEvaluated = state.justEvaluated,
+                hasError = state.errorType != null
+            )
+            if (!state.justEvaluated && state.errorType == null && nextRaw == state.rawExpression) {
+                return@update state
+            }
+            buildUpdatedState(
+                rawExpression = nextRaw,
+                lastExpression = if (state.justEvaluated) "" else state.lastExpression,
+                justEvaluated = false,
+                isScientific = state.isScientific,
+                isInverseTrig = state.isInverseTrig
+            )
+        }
+    }
+
+    fun onOperator(op: String) {
+        _calcState.update { state ->
+            if (state.errorType != null) return@update state
+            val base = if (state.justEvaluated) state.rawExpression.ifEmpty { "0" } else state.rawExpression
+            if (base.isEmpty()) {
+                return@update if (op == "-") {
+                    buildUpdatedState("-", "", false, state.isScientific, state.isInverseTrig)
+                } else state
+            }
+            val lastChar = base.last()
+            val binaryOps = setOf('+', '-', '×', '÷', '^')
+            val nextRaw = when {
+                lastChar in binaryOps -> {
+                    if (op == "-" && lastChar != '-') {
+                        base + op
+                    } else if (base.length >= 2 && base[base.length - 2] in binaryOps && lastChar == '-') {
+                        base.dropLast(2) + op
+                    } else {
+                        base.dropLast(1) + op
+                    }
+                }
+                lastChar == '(' && op != "-" -> base
+                else -> base + op
+            }
+            buildUpdatedState(
+                rawExpression = nextRaw,
+                lastExpression = if (state.justEvaluated) "" else state.lastExpression,
+                justEvaluated = false,
+                isScientific = state.isScientific,
+                isInverseTrig = state.isInverseTrig
+            )
+        }
+    }
+
+    fun onPercent() {
+        _calcState.update { state ->
+            if (state.errorType != null) return@update state
+            val base = state.rawExpression
+            if (base.isEmpty()) return@update state
+            val last = base.last()
+            if (last.isDigit() || last == ')' || last == 'π' || last == 'e' || last == '!') {
+                buildUpdatedState(
+                    rawExpression = "$base%",
+                    lastExpression = if (state.justEvaluated) "" else state.lastExpression,
+                    justEvaluated = false,
+                    isScientific = state.isScientific,
+                    isInverseTrig = state.isInverseTrig
+                )
+            } else state
+        }
+    }
+
+    fun onScientificToken(token: String) {
+        _calcState.update { state ->
+            val base = if (state.justEvaluated || state.errorType != null) "" else state.rawExpression
+            val nextRaw = when (token) {
+                "x2" -> if (base.isEmpty()) "0^2" else "$base^2"
+                "x3" -> if (base.isEmpty()) "0^3" else "$base^3"
+                "xy" -> if (base.isEmpty()) "0^" else "$base^"
+                "1/x" -> if (base.isEmpty()) "1÷" else "1÷($base)"
+                "!" -> if (base.isEmpty()) "0!" else "$base!"
+                else -> base + token
+            }
+            buildUpdatedState(
+                rawExpression = nextRaw,
+                lastExpression = if (state.justEvaluated) "" else state.lastExpression,
+                justEvaluated = false,
+                isScientific = state.isScientific,
+                isInverseTrig = state.isInverseTrig
+            )
+        }
+    }
+
+    fun onBackspace() {
+        _calcState.update { state ->
+            if (state.errorType != null || state.justEvaluated) {
+                return@update CalculatorUiState(
+                    isScientific = state.isScientific,
+                    isInverseTrig = state.isInverseTrig
+                )
+            }
+            val raw = state.rawExpression
+            if (raw.isEmpty()) return@update state
+            val funcSuffixes = listOf("asin(", "acos(", "atan(", "sqrt(", "cbrt(", "sin(", "cos(", "tan(", "log(", "ln(", "abs(")
+            val matchedSuffix = funcSuffixes.firstOrNull { raw.endsWith(it) }
+            val nextRaw = if (matchedSuffix != null) raw.dropLast(matchedSuffix.length) else raw.dropLast(1)
+            buildUpdatedState(
+                rawExpression = nextRaw,
+                lastExpression = state.lastExpression,
+                justEvaluated = false,
+                isScientific = state.isScientific,
+                isInverseTrig = state.isInverseTrig
+            )
+        }
+    }
+
+    fun onClear() {
+        _calcState.update { state ->
+            CalculatorUiState(isScientific = state.isScientific, isInverseTrig = state.isInverseTrig)
+        }
+    }
+
+    fun onEquals() {
+        val state = _calcState.value
+        val raw = state.rawExpression
+        if (raw.isEmpty() || state.errorType != null) return
+        val trimmedRaw = raw.trimEnd('+', '-', '×', '÷', '^')
+        if (trimmedRaw.isEmpty()) return
+
+        val lang = language.value
+        when (val eval = mathEngine.evaluate(trimmedRaw, angleMode.value, autoCloseParentheses = true)) {
+            is MultiplatformEvalResult.Success -> {
+                val formattedExpr = formatter.formatExpressionForDisplay(trimmedRaw, lang)
+                val formattedRes = formatter.formatDecimal(eval.exactValue, lang)
+                val rawPlain = inputHelper.toRawPlain(eval.exactValue)
+                val mode = if (state.isScientific) CalculatorMode.SCIENTIFIC else CalculatorMode.STANDARD
+
+                if (trimmedRaw != rawPlain) {
+                    scope.launch {
+                        historyDb.insert(
+                            expression = formattedExpr,
+                            result = formattedRes,
+                            mode = mode
+                        )
+                    }
+                }
+
+                _calcState.value = CalculatorUiState(
+                    rawExpression = rawPlain,
+                    lastExpression = formattedExpr,
+                    displayResult = formattedRes,
+                    previewResult = "",
+                    justEvaluated = true,
+                    errorType = null,
+                    isScientific = state.isScientific,
+                    isInverseTrig = state.isInverseTrig
+                )
+            }
+            is MultiplatformEvalResult.Error -> {
+                val formattedExpr = formatter.formatExpressionForDisplay(trimmedRaw, lang)
+                _calcState.value = state.copy(
+                    lastExpression = formattedExpr,
+                    displayResult = errorText(eval.type, stringsFor(lang)),
+                    previewResult = "",
+                    errorType = eval.type,
+                    justEvaluated = true
+                )
+            }
+        }
+    }
+
+    fun loadFromHistory(item: HistoryItem) {
+        val lang = language.value
+        val parsed = formatter.parseFormattedDecimal(item.result, lang)
+            ?: formatter.parseDecimalInput(item.result)
+        val rawPlain = parsed?.let { inputHelper.toRawPlain(it) } ?: "0"
+        _calcState.update { state ->
+            CalculatorUiState(
+                rawExpression = rawPlain,
+                lastExpression = item.expression,
+                displayResult = parsed?.let { formatter.formatDecimal(it, lang) } ?: item.result,
+                previewResult = "",
+                justEvaluated = true,
+                isScientific = item.mode == CalculatorMode.SCIENTIFIC || state.isScientific,
+                isInverseTrig = state.isInverseTrig
+            )
+        }
+        _currentTab.value = MainTab.CALCULATOR
+    }
+
+    fun deleteHistoryItem(id: Long) {
+        scope.launch { historyDb.deleteById(id) }
+    }
+
+    fun clearAllHistory() {
+        scope.launch { historyDb.clearAll() }
+    }
+
+    fun refreshCurrencies() {
+        scope.launch { currencyRepo.refreshRates() }
+    }
+
+    fun convertCurrency(amount: Double, fromCode: String, toCode: String): Double =
+        currencyRepo.convert(amount, fromCode, toCode)
+
+    fun getLastCurrencyPair(): Pair<String, String> = prefs.getLastCurrencyPair()
+
+    fun saveCurrencyPair(from: String, to: String) {
+        prefs.saveLastCurrencyPair(from, to)
+    }
+
+    private fun reformatCurrentDisplay() {
+        val state = _calcState.value
+        val lang = language.value
+        val err = state.errorType
+        if (err != null) {
+            _calcState.value = state.copy(displayResult = errorText(err, stringsFor(lang)))
+            return
+        }
+        if (state.justEvaluated && state.rawExpression.isNotEmpty()) {
+            val v = decimalFactory.fromString(state.rawExpression)
+            if (v != null) {
+                _calcState.value = state.copy(displayResult = formatter.formatDecimal(v, lang))
+            }
+        } else {
+            _calcState.value = buildUpdatedState(
+                rawExpression = state.rawExpression,
+                lastExpression = state.lastExpression,
+                justEvaluated = state.justEvaluated,
+                isScientific = state.isScientific,
+                isInverseTrig = state.isInverseTrig
+            )
+        }
+    }
+
+    private fun recomputeLivePreview(raw: String) {
+        val state = _calcState.value
+        if (!state.justEvaluated) {
+            _calcState.value = buildUpdatedState(
+                rawExpression = raw,
+                lastExpression = state.lastExpression,
+                justEvaluated = false,
+                isScientific = state.isScientific,
+                isInverseTrig = state.isInverseTrig
+            )
+        }
+    }
+
+    private fun buildUpdatedState(
+        rawExpression: String,
+        lastExpression: String,
+        justEvaluated: Boolean,
+        isScientific: Boolean,
+        isInverseTrig: Boolean
+    ): CalculatorUiState {
+        val lang = language.value
+        val display = if (rawExpression.isEmpty()) "0" else formatter.formatExpressionForDisplay(rawExpression, lang)
+        val trimmed = rawExpression.trimEnd('+', '-', '×', '÷', '^')
+        val isPlainLiteral = decimalFactory.fromString(trimmed) != null
+        val preview = if (rawExpression.isNotEmpty() && trimmed.isNotEmpty() && !isPlainLiteral) {
+            when (val eval = mathEngine.evaluate(trimmed, angleMode.value, autoCloseParentheses = true)) {
+                is MultiplatformEvalResult.Success -> formatter.formatDecimal(eval.exactValue, lang)
+                else -> ""
+            }
+        } else ""
+
+        return CalculatorUiState(
+            rawExpression = rawExpression,
+            lastExpression = lastExpression,
+            displayResult = display,
+            previewResult = preview,
+            justEvaluated = justEvaluated,
+            errorType = null,
+            isScientific = isScientific,
+            isInverseTrig = isInverseTrig
+        )
+    }
+
+    private fun errorText(type: MathErrorType, strings: AppStrings): String = when (type) {
+        MathErrorType.DIVISION_BY_ZERO -> strings.errDivZero
+        MathErrorType.DOMAIN_ERROR -> strings.errDomain
+        MathErrorType.SYNTAX_ERROR -> strings.errSyntax
+        MathErrorType.OVERFLOW -> strings.errOverflow
+    }
+}
