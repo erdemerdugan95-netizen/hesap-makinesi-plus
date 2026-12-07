@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
  * `com.ionspin.kotlin:bignum:0.4.0` (34-digit DECIMAL128, ROUND_HALF_TO_EVEN)
  * with no `Double` fallback for core decimal arithmetic.
  */
-open class SharedGoldenPrecisionTest(
+abstract class SharedGoldenPrecisionTest(
     private val decimalFactory: PlatformDecimalFactory = BignumPlatformDecimalFactory
 ) {
     private val engine = MultiplatformMathEngine(decimalFactory)
