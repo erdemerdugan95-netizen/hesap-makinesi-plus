@@ -3,10 +3,13 @@ package com.hesapmakinesiplus.app.data.remote
 import com.hesapmakinesiplus.app.data.local.PreferencesRepository
 import com.hesapmakinesiplus.app.domain.model.CurrencyInfo
 import com.hesapmakinesiplus.app.domain.model.ExchangeRatesState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -16,25 +19,29 @@ import java.net.URL
 
 class CurrencyRepository(private val preferences: PreferencesRepository) {
 
-    private val _state = MutableStateFlow(loadInitialState())
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val _state = MutableStateFlow(
+        ExchangeRatesState(
+            baseCode = "USD",
+            rates = DEFAULT_RATES_USD,
+            lastUpdatedMillis = 0L,
+            isOfflineCache = true
+        )
+    )
     val state: StateFlow<ExchangeRatesState> = _state.asStateFlow()
 
-    private fun loadInitialState(): ExchangeRatesState {
-        val cached = preferences.loadCachedRates()
-        return if (cached != null) {
-            ExchangeRatesState(
-                baseCode = "USD",
-                rates = cached.first,
-                lastUpdatedMillis = cached.second,
-                isOfflineCache = true
-            )
-        } else {
-            ExchangeRatesState(
-                baseCode = "USD",
-                rates = DEFAULT_RATES_USD,
-                lastUpdatedMillis = 0L,
-                isOfflineCache = true
-            )
+    init {
+        ioScope.launch {
+            val cached = preferences.loadCachedRates()
+            if (cached != null && _state.value.isOfflineCache && _state.value.lastUpdatedMillis == 0L) {
+                _state.value = ExchangeRatesState(
+                    baseCode = "USD",
+                    rates = cached.first,
+                    lastUpdatedMillis = cached.second,
+                    isOfflineCache = true
+                )
+            }
         }
     }
 

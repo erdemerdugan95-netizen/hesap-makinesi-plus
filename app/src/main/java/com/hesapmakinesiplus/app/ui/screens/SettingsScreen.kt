@@ -17,10 +17,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -50,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -111,7 +110,7 @@ fun SettingsScreen(
 ) {
     val palette = LocalPlusPalette.current
     val context = LocalContext.current
-    var activeDialog by remember(openPlusModalTrigger) {
+    var activeDialog by rememberSaveable(openPlusModalTrigger) {
         mutableStateOf(if (openPlusModalTrigger) SettingsDialog.PREMIUM else null)
     }
     if (openPlusModalTrigger) {
@@ -120,16 +119,19 @@ fun SettingsScreen(
 
     val scrollState = rememberScrollState()
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        SubScreenTopBar(
-            title = strings.navSettings,
-            onBack = onBack
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 600.dp)
+        ) {
+            SubScreenTopBar(
+                title = strings.navSettings,
+                onBack = onBack
+            )
 
         Column(
             modifier = Modifier
@@ -368,6 +370,7 @@ fun SettingsScreen(
                     textAlign = TextAlign.Center
                 )
             }
+        }
         }
     }
 
@@ -731,9 +734,12 @@ private fun InfoModal(
     )
 }
 
-@Preview(name = "Small Phone", widthDp = 320, heightDp = 533, showBackground = true)
-@Preview(name = "Standard Phone", widthDp = 360, heightDp = 640, showBackground = true)
-@Preview(name = "Tall Phone Large Font", widthDp = 411, heightDp = 915, fontScale = 1.35f, showBackground = true)
+@Preview(name = "Small 320dp", widthDp = 320, heightDp = 533, showBackground = true)
+@Preview(name = "Standard 360dp", widthDp = 360, heightDp = 640, showBackground = true)
+@Preview(name = "Large 393dp Font 1.3", widthDp = 393, heightDp = 851, fontScale = 1.3f, showBackground = true)
+@Preview(name = "Small 320dp Font 1.5", widthDp = 320, heightDp = 568, fontScale = 1.5f, showBackground = true)
+@Preview(name = "Landscape", widthDp = 640, heightDp = 360, showBackground = true)
+@Preview(name = "Tablet", widthDp = 800, heightDp = 1280, showBackground = true)
 @Composable
 private fun SettingsScreenResponsivePreview() {
     HesapMakinesiPlusTheme(darkTheme = false) {

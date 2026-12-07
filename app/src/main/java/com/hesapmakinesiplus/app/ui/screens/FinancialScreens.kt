@@ -1,6 +1,5 @@
 package com.hesapmakinesiplus.app.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,8 +14,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hesapmakinesiplus.app.domain.engine.FinancialCalculator
@@ -151,8 +153,12 @@ private fun FinanceResultCard(
         Text(
             text = primaryValue,
             color = Color.White,
-            fontSize = 34.sp,
-            fontWeight = FontWeight.Bold
+            fontSize = if (primaryValue.length > 14) 26.sp else 34.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
         )
         if (rows.isNotEmpty()) {
             Spacer(modifier = Modifier.height(14.dp))
@@ -162,10 +168,24 @@ private fun FinanceResultCard(
                 rows.forEach { (k, v) ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(k, color = Color.White.copy(alpha = 0.85f), fontSize = 13.5.sp)
-                        Text(v, color = Color.White, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = k,
+                            color = Color.White.copy(alpha = 0.85f),
+                            fontSize = 13.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
+                        Text(
+                            text = v,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
+                        )
                     }
                 }
             }
@@ -215,9 +235,9 @@ fun PercentageScreen(
     strings: AppStrings,
     onBack: () -> Unit
 ) {
-    var mode by remember { mutableStateOf(PercentageMode.PERCENT_OF) }
-    var firstText by remember { mutableStateOf("") }
-    var secondText by remember { mutableStateOf("") }
+    var mode by rememberSaveable { mutableStateOf(PercentageMode.PERCENT_OF) }
+    var firstText by rememberSaveable { mutableStateOf("") }
+    var secondText by rememberSaveable { mutableStateOf("") }
 
     val modes = listOf(
         PercentageMode.PERCENT_OF to strings.pctModePercentOf,
@@ -237,7 +257,8 @@ fun PercentageScreen(
         PercentageMode.ADD_SUB_PERCENT -> strings.pctBaseValueLabel to strings.pctRateLabel
     }
 
-    Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Column(modifier = Modifier.fillMaxSize().widthIn(max = 600.dp)) {
         SubScreenTopBar(title = strings.toolPercentageTitle, onBack = onBack)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -306,6 +327,7 @@ fun PercentageScreen(
             }
         }
     }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -317,11 +339,11 @@ fun DiscountScreen(
     strings: AppStrings,
     onBack: () -> Unit
 ) {
-    var priceText by remember { mutableStateOf("") }
-    var discText by remember { mutableStateOf("") }
-    var extraDiscText by remember { mutableStateOf("") }
-    var extraIsAmount by remember { mutableStateOf(false) }
-    var vatText by remember { mutableStateOf("") }
+    var priceText by rememberSaveable { mutableStateOf("") }
+    var discText by rememberSaveable { mutableStateOf("") }
+    var extraDiscText by rememberSaveable { mutableStateOf("") }
+    var extraIsAmount by rememberSaveable { mutableStateOf(false) }
+    var vatText by rememberSaveable { mutableStateOf("") }
 
     val price = NumberFormatter.parseInput(priceText) ?: 0.0
     val disc = NumberFormatter.parseInput(discText) ?: 0.0
@@ -337,7 +359,8 @@ fun DiscountScreen(
     val presets = listOf("10", "20", "25", "30", "50", "70")
     val palette = LocalPlusPalette.current
 
-    Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Column(modifier = Modifier.fillMaxSize().widthIn(max = 600.dp)) {
         SubScreenTopBar(title = strings.toolDiscountTitle, onBack = onBack)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -418,6 +441,7 @@ fun DiscountScreen(
             }
         }
     }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -429,16 +453,17 @@ fun VatScreen(
     strings: AppStrings,
     onBack: () -> Unit
 ) {
-    var direction by remember { mutableStateOf(VatDirection.EXCLUDED_TO_INCLUDED) }
-    var amountText by remember { mutableStateOf("") }
-    var rateText by remember { mutableStateOf("") }
+    var direction by rememberSaveable { mutableStateOf(VatDirection.EXCLUDED_TO_INCLUDED) }
+    var amountText by rememberSaveable { mutableStateOf("") }
+    var rateText by rememberSaveable { mutableStateOf("") }
 
     val amount = NumberFormatter.parseInput(amountText) ?: 0.0
     val rate = NumberFormatter.parseInput(rateText) ?: 0.0
     val res = FinancialCalculator.calculateVat(amount, rate, direction)
     val ratePresets = listOf("1", "10", "20")
 
-    Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Column(modifier = Modifier.fillMaxSize().widthIn(max = 600.dp)) {
         SubScreenTopBar(title = strings.toolVatTitle, onBack = onBack)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -494,6 +519,7 @@ fun VatScreen(
             }
         }
     }
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -506,14 +532,14 @@ fun LoanScreen(
     onBack: () -> Unit
 ) {
     val palette = LocalPlusPalette.current
-    var amountText by remember { mutableStateOf("") }
-    var rateText by remember { mutableStateOf("") }
-    var isAnnual by remember { mutableStateOf(false) }
-    var termText by remember { mutableStateOf("") }
-    var isYears by remember { mutableStateOf(false) }
-    var termLimitWarning by remember { mutableStateOf(false) }
-    var includeTrTax by remember { mutableStateOf(false) }
-    var showSchedule by remember { mutableStateOf(false) }
+    var amountText by rememberSaveable { mutableStateOf("") }
+    var rateText by rememberSaveable { mutableStateOf("") }
+    var isAnnual by rememberSaveable { mutableStateOf(false) }
+    var termText by rememberSaveable { mutableStateOf("") }
+    var isYears by rememberSaveable { mutableStateOf(false) }
+    var termLimitWarning by rememberSaveable { mutableStateOf(false) }
+    var includeTrTax by rememberSaveable { mutableStateOf(false) }
+    var showSchedule by rememberSaveable { mutableStateOf(false) }
 
     val maxTerm = if (isYears) FinancialCalculator.MAX_LOAN_YEARS else FinancialCalculator.MAX_LOAN_MONTHS
     val principal = NumberFormatter.parseInput(amountText) ?: 0.0
@@ -529,7 +555,8 @@ fun LoanScreen(
         includeTurkeyConsumerTax = includeTrTax
     )
 
-    Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Column(modifier = Modifier.fillMaxSize().widthIn(max = 600.dp)) {
         SubScreenTopBar(title = strings.toolLoanTitle, onBack = onBack)
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -675,41 +702,115 @@ fun LoanScreen(
                         )
                     }
                 }
-                item {
-                    AnimatedVisibility(visible = showSchedule) {
-                        val tableShape = RoundedCornerShape(18.dp)
+                if (showSchedule) {
+                    item(key = "schedule_header") {
+                        val headerShape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(tableShape)
+                                .clip(headerShape)
                                 .background(palette.surfaceCard)
-                                .border(1.dp, palette.displayBorder, tableShape)
-                                .padding(12.dp)
+                                .border(1.dp, palette.displayBorder, headerShape)
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
                         ) {
-                            Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                                Text(strings.loanScheduleMonth, Modifier.weight(0.6f), color = palette.accentPurple, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-                                Text(strings.loanScheduleInstallment, Modifier.weight(1.2f), color = palette.accentPurple, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                Text(strings.loanSchedulePrincipal, Modifier.weight(1.2f), color = palette.accentPurple, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
-                                Text(strings.loanScheduleBalance, Modifier.weight(1.2f), color = palette.accentPurple, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    text = strings.loanScheduleMonth,
+                                    modifier = Modifier.weight(0.48f),
+                                    color = palette.accentPurple,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = strings.loanScheduleInstallment,
+                                    modifier = Modifier.weight(1.18f),
+                                    color = palette.accentPurple,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.End,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = strings.loanSchedulePrincipal,
+                                    modifier = Modifier.weight(1.15f),
+                                    color = palette.accentPurple,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.End,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = strings.loanScheduleBalance,
+                                    modifier = Modifier.weight(1.19f),
+                                    color = palette.accentPurple,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.End,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                            HorizontalDivider(color = palette.displayBorder)
-                            loan.schedule.forEach { row ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("${row.month}", Modifier.weight(0.6f), color = palette.textSecondary, fontSize = 12.sp)
-                                    Text(NumberFormatter.formatCurrency(row.payment, language), Modifier.weight(1.2f), color = palette.textPrimary, fontSize = 12.sp, textAlign = TextAlign.End)
-                                    Text(NumberFormatter.formatCurrency(row.principalPart, language), Modifier.weight(1.2f), color = palette.textPrimary, fontSize = 12.sp, textAlign = TextAlign.End)
-                                    Text(NumberFormatter.formatCurrency(row.remainingBalance, language), Modifier.weight(1.2f), color = palette.textSecondary, fontSize = 12.sp, textAlign = TextAlign.End)
-                                }
-                                HorizontalDivider(color = palette.displayBorder.copy(alpha = 0.5f))
+                        }
+                    }
+                    items(loan.schedule, key = { it.month }) { row ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(palette.surfaceCard)
+                                .padding(horizontal = 12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "${row.month}",
+                                    modifier = Modifier.weight(0.48f),
+                                    color = palette.textSecondary,
+                                    fontSize = 11.sp,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = NumberFormatter.formatCurrency(row.payment, language),
+                                    modifier = Modifier.weight(1.18f),
+                                    color = palette.textPrimary,
+                                    fontSize = 11.sp,
+                                    textAlign = TextAlign.End,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = NumberFormatter.formatCurrency(row.principalPart, language),
+                                    modifier = Modifier.weight(1.15f),
+                                    color = palette.textPrimary,
+                                    fontSize = 11.sp,
+                                    textAlign = TextAlign.End,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = NumberFormatter.formatCurrency(row.remainingBalance, language),
+                                    modifier = Modifier.weight(1.19f),
+                                    color = palette.textSecondary,
+                                    fontSize = 11.sp,
+                                    textAlign = TextAlign.End,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
+                            HorizontalDivider(color = palette.displayBorder.copy(alpha = 0.5f))
                         }
                     }
                 }
             }
             item { Spacer(modifier = Modifier.height(14.dp)) }
         }
+    }
     }
 }

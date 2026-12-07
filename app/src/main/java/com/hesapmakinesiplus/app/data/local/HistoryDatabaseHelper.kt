@@ -6,18 +6,30 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import com.hesapmakinesiplus.app.domain.model.CalculatorMode
 import com.hesapmakinesiplus.app.domain.model.HistoryItem
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class HistoryDatabaseHelper(context: Context) :
     SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
+
+    private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val dbLock = Any()
 
     private val _history = MutableStateFlow<List<HistoryItem>>(emptyList())
     val history: StateFlow<List<HistoryItem>> = _history.asStateFlow()
 
     init {
-        refreshFlow()
+        ioScope.launch {
+            synchronized(dbLock) {
+                refreshFlowSync()
+            }
+        }
     }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -39,28 +51,35 @@ class HistoryDatabaseHelper(context: Context) :
         onCreate(db)
     }
 
-    fun insert(expression: String, result: String, mode: CalculatorMode) {
-        val values = ContentValues().apply {
-            put(COL_EXPRESSION, expression)
-            put(COL_RESULT, result)
-            put(COL_MODE, mode.name)
-            put(COL_TIMESTAMP, System.currentTimeMillis())
+    suspend fun insert(expression: String, result: String, mode: CalculatorMode) =
+        withContext(Dispatchers.IO) {
+            synchronized(dbLock) {
+                val values = ContentValues().apply {
+                    put(COL_EXPRESSION, expression)
+                    put(COL_RESULT, result)
+                    put(COL_MODE, mode.name)
+                    put(COL_TIMESTAMP, System.currentTimeMillis())
+                }
+                writableDatabase.insert(TABLE_HISTORY, null, values)
+                refreshFlowSync()
+            }
         }
-        writableDatabase.insert(TABLE_HISTORY, null, values)
-        refreshFlow()
+
+    suspend fun deleteById(id: Long) = withContext(Dispatchers.IO) {
+        synchronized(dbLock) {
+            writableDatabase.delete(TABLE_HISTORY, "$COL_ID = ?", arrayOf(id.toString()))
+            refreshFlowSync()
+        }
     }
 
-    fun deleteById(id: Long) {
-        writableDatabase.delete(TABLE_HISTORY, "$COL_ID = ?", arrayOf(id.toString()))
-        refreshFlow()
+    suspend fun clearAll() = withContext(Dispatchers.IO) {
+        synchronized(dbLock) {
+            writableDatabase.delete(TABLE_HISTORY, null, null)
+            refreshFlowSync()
+        }
     }
 
-    fun clearAll() {
-        writableDatabase.delete(TABLE_HISTORY, null, null)
-        refreshFlow()
-    }
-
-    private fun refreshFlow() {
+    private fun refreshFlowSync() {
         val items = mutableListOf<HistoryItem>()
         readableDatabase.query(
             TABLE_HISTORY,

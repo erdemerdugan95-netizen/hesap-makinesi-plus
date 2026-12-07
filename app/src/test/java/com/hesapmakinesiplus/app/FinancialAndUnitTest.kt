@@ -1,5 +1,6 @@
 package com.hesapmakinesiplus.app
 
+import com.hesapmakinesiplus.app.data.remote.CurrencyRepository
 import com.hesapmakinesiplus.app.domain.engine.FinancialCalculator
 import com.hesapmakinesiplus.app.domain.engine.NumberFormatter
 import com.hesapmakinesiplus.app.domain.engine.UnitConverterEngine
@@ -7,7 +8,9 @@ import com.hesapmakinesiplus.app.domain.model.AppLanguage
 import com.hesapmakinesiplus.app.domain.model.PercentageMode
 import com.hesapmakinesiplus.app.domain.model.UnitCategory
 import com.hesapmakinesiplus.app.domain.model.VatDirection
+import com.hesapmakinesiplus.app.ui.strings.stringsFor
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -147,5 +150,23 @@ class FinancialAndUnitTest {
         assertEquals(3.5, NumberFormatter.parseInput("3,5")!!, 1e-9)
         assertEquals(1032.0, NumberFormatter.parseFormattedNumber("1.032", AppLanguage.TURKISH)!!, 1e-9)
         assertEquals(1032.0, NumberFormatter.parseFormattedNumber("1,032", AppLanguage.ENGLISH)!!, 1e-9)
+    }
+
+    @Test
+    fun allLanguages_unitsAndCurrenciesLocalizedNonBlank() {
+        AppLanguage.entries.forEach { lang ->
+            val s = stringsFor(lang)
+            assertFalse(s.appTitleMain.isBlank())
+            assertFalse(s.loanMaxTermWarning.isBlank())
+            assertFalse(s.aboutBody.isBlank())
+            assertFalse(s.privacyBody.isBlank())
+            assertFalse(s.termsBody.isBlank())
+            UnitConverterEngine.allUnits.forEach { unit ->
+                assertFalse(unit.localizedName(lang).isBlank())
+            }
+            CurrencyRepository.SUPPORTED_CURRENCIES.forEach { curr ->
+                assertFalse(curr.localizedName(lang).isBlank())
+            }
+        }
     }
 }

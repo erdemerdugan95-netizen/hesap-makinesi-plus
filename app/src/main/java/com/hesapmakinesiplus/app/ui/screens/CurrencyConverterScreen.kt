@@ -7,6 +7,7 @@ import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,12 +17,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -41,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +57,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hesapmakinesiplus.app.data.remote.CurrencyRepository
@@ -82,10 +87,10 @@ fun CurrencyConverterScreen(
     val palette = LocalPlusPalette.current
     val context = LocalContext.current
 
-    var amountText by remember { mutableStateOf("") }
-    var fromCode by remember { mutableStateOf(initialPair.first) }
-    var toCode by remember { mutableStateOf(initialPair.second) }
-    var pickingForSource by remember { mutableStateOf<Boolean?>(null) }
+    var amountText by rememberSaveable { mutableStateOf("") }
+    var fromCode by rememberSaveable { mutableStateOf(initialPair.first) }
+    var toCode by rememberSaveable { mutableStateOf(initialPair.second) }
+    var pickingForSource by rememberSaveable { mutableStateOf<Boolean?>(null) }
 
     val currencies = CurrencyRepository.SUPPORTED_CURRENCIES
     val fromInfo = currencies.firstOrNull { it.code == fromCode } ?: currencies.first()
@@ -107,11 +112,15 @@ fun CurrencyConverterScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 600.dp)
+        ) {
         SubScreenTopBar(
             title = strings.toolCurrencyTitle,
             onBack = onBack,
@@ -177,7 +186,10 @@ fun CurrencyConverterScreen(
                             text = statusLabel,
                             color = palette.textPrimary,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
+                            lineHeight = 16.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -200,15 +212,18 @@ fun CurrencyConverterScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CurrencyPickerPill(
-                            info = fromInfo,
-                            language = language,
-                            onClick = { pickingForSource = true }
-                        )
+                        Box(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            CurrencyPickerPill(
+                                info = fromInfo,
+                                language = language,
+                                onClick = { pickingForSource = true }
+                            )
+                        }
                         Text(
                             text = strings.currencyAmountLabel,
                             color = palette.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = 12.sp,
+                            maxLines = 1
                         )
                     }
                     Spacer(modifier = Modifier.height(14.dp))
@@ -283,26 +298,34 @@ fun CurrencyConverterScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        CurrencyPickerPill(
-                            info = toInfo,
-                            language = language,
-                            onClick = { pickingForSource = false }
-                        )
+                        Box(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            CurrencyPickerPill(
+                                info = toInfo,
+                                language = language,
+                                onClick = { pickingForSource = false }
+                            )
+                        }
                         Text(
                             text = "1 $fromCode = ${NumberFormatter.formatNumber(oneUnitRate, language, 4)} $toCode",
                             color = palette.accentPurple,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.widthIn(max = 150.dp)
                         )
                     }
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
                         text = "${toInfo.symbol} $formattedOut",
                         color = palette.resultText,
-                        fontSize = 34.sp,
+                        fontSize = if (formattedOut.length > 13) 26.sp else 34.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.End,
-                        modifier = Modifier.fillMaxWidth()
+                        maxLines = 1,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
                     )
                 }
             }
@@ -339,7 +362,10 @@ fun CurrencyConverterScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Text(text = info.flag, fontSize = 22.sp)
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
@@ -347,26 +373,31 @@ fun CurrencyConverterScreen(
                                 text = info.code,
                                 color = palette.textPrimary,
                                 fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
                             )
                             Text(
                                 text = info.localizedName(language),
                                 color = palette.textSecondary,
-                                fontSize = 12.sp
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                     Text(
                         text = "${NumberFormatter.formatNumber(rateVal, language, 4)} ${info.symbol}",
                         color = palette.accentPurple,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
                     )
                 }
             }
 
             item { Spacer(modifier = Modifier.height(16.dp)) }
         }
+    }
     }
 
     if (pickingForSource != null) {
@@ -427,7 +458,7 @@ fun CurrencyConverterScreen(
                         it.nameAr.lowercase().contains(q)
                 }
                 LazyColumn(
-                    modifier = Modifier.height(340.dp),
+                    modifier = Modifier.heightIn(max = 320.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(matching, key = { it.code }) { item ->
@@ -484,17 +515,20 @@ private fun CurrencyPickerPill(
     ) {
         Text(text = info.flag, fontSize = 20.sp)
         Spacer(modifier = Modifier.width(8.dp))
-        Column {
+        Column(modifier = Modifier.weight(1f, fill = false)) {
             Text(
                 text = info.code,
                 color = palette.textPrimary,
                 fontSize = 15.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
             )
             Text(
                 text = info.localizedName(language),
                 color = palette.textSecondary,
-                fontSize = 11.sp
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
         Spacer(modifier = Modifier.width(6.dp))

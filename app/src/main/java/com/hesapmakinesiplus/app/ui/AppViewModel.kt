@@ -68,12 +68,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val _calcState = MutableStateFlow(CalculatorUiState())
     val calcState: StateFlow<CalculatorUiState> = _calcState.asStateFlow()
 
-    init {
-        // Refresh currency rates quietly in background on launch; fails gracefully offline
-        viewModelScope.launch {
-            currencyRepo.refreshRates()
-        }
-    }
+    private var hasRequestedInitialRates = false
 
     fun selectTab(tab: MainTab) {
         _currentTab.value = tab
@@ -81,6 +76,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openConverterTool(tool: ConverterSubScreen) {
         _converterSubScreen.value = tool
+        if (tool == ConverterSubScreen.CURRENCY && !hasRequestedInitialRates) {
+            hasRequestedInitialRates = true
+            refreshCurrencies()
+        }
     }
 
     fun backToConvertersHub() {
