@@ -21,4 +21,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "HesapMakinesiPlus"
-include(":app")
+include(":composeApp")
+include(":androidApp")

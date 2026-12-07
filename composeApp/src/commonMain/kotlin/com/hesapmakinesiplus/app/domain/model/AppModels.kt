@@ -1,5 +1,7 @@
 package com.hesapmakinesiplus.app.domain.model
 
+import com.hesapmakinesiplus.app.platform.currentTimeMillis
+
 enum class AppLanguage(val code: String) {
     TURKISH("tr"),
     ENGLISH("en"),
@@ -36,7 +38,7 @@ data class HistoryItem(
     val expression: String,
     val result: String,
     val mode: CalculatorMode = CalculatorMode.STANDARD,
-    val timestampMillis: Long = System.currentTimeMillis()
+    val timestampMillis: Long = currentTimeMillis()
 )
 
 data class CurrencyInfo(

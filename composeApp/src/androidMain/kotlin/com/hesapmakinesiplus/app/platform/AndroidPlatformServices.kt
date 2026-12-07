@@ -7,30 +7,14 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-/**
- * Abstraction for platform-specific OS actions (clipboard, feedback messages, store/share/mail
- * intents, and locale date formatting) ahead of Kotlin Multiplatform extraction.
- */
-interface PlatformServices {
-    fun copyToClipboard(label: String, text: String, feedbackMessage: String)
-    fun showMessage(message: String)
-    fun openStoreReview(fallbackMessage: String)
-    fun shareText(subject: String, text: String, chooserTitle: String)
-    fun openSupportEmail(email: String, subject: String, fallbackToast: String)
-    fun formatHourMinute(timestampMillis: Long): String
-    fun formatMonthDayHourMinute(timestampMillis: Long): String
-    fun startOfTodayMillis(): Long
-}
-
-/**
- * Android adapter preserving existing ClipboardManager, Toast, Intent, SimpleDateFormat,
- * and Calendar behaviors without modifying current screen implementations.
- */
 class AndroidPlatformServices(private val context: Context) : PlatformServices {
 
     override fun copyToClipboard(label: String, text: String, feedbackMessage: String) {
@@ -94,4 +78,12 @@ class AndroidPlatformServices(private val context: Context) : PlatformServices {
         cal.set(Calendar.MILLISECOND, 0)
         return cal.timeInMillis
     }
+}
+
+actual fun currentTimeMillis(): Long = System.currentTimeMillis()
+
+@Composable
+actual fun rememberPlatformServices(): PlatformServices {
+    val context = LocalContext.current
+    return remember(context) { AndroidPlatformServices(context) }
 }

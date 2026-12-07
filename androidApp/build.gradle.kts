@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.hesapmakinesiplus.app"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.hesapmakinesiplus.app"
@@ -52,6 +52,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":composeApp"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
