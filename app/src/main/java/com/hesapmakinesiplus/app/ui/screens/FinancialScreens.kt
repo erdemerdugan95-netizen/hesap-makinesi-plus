@@ -56,6 +56,7 @@ private fun FinanceInputCard(
     label: String,
     value: String,
     suffix: String = "",
+    allowDecimal: Boolean = true,
     headerAction: (@Composable () -> Unit)? = null,
     onValueChange: (String) -> Unit
 ) {
@@ -91,12 +92,19 @@ private fun FinanceInputCard(
             BasicTextField(
                 value = value,
                 onValueChange = { next ->
-                    if (next.length <= 16 && next.all { it.isDigit() || it == '.' || it == ',' }) {
+                    val validChars = if (allowDecimal) {
+                        next.all { it.isDigit() || it == '.' || it == ',' }
+                    } else {
+                        next.all { it.isDigit() }
+                    }
+                    if (next.length <= 16 && validChars) {
                         onValueChange(next)
                     }
                 },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (allowDecimal) KeyboardType.Decimal else KeyboardType.Number
+                ),
                 textStyle = TextStyle(
                     color = palette.textPrimary,
                     fontSize = if (value.length > 10) 19.sp else 24.sp,
@@ -503,18 +511,21 @@ fun LoanScreen(
     var isAnnual by remember { mutableStateOf(false) }
     var termText by remember { mutableStateOf("") }
     var isYears by remember { mutableStateOf(false) }
+    var termLimitWarning by remember { mutableStateOf(false) }
     var includeTrTax by remember { mutableStateOf(false) }
     var showSchedule by remember { mutableStateOf(false) }
 
+    val maxTerm = if (isYears) FinancialCalculator.MAX_LOAN_YEARS else FinancialCalculator.MAX_LOAN_MONTHS
     val principal = NumberFormatter.parseInput(amountText) ?: 0.0
     val rate = NumberFormatter.parseInput(rateText) ?: 0.0
-    val rawTerm = (NumberFormatter.parseInput(termText) ?: 0.0).toInt().coerceIn(0, 360)
-    val months = if (isYears) rawTerm * 12 else rawTerm
+    val rawTerm = termText.toIntOrNull() ?: 0
+    val isTermValid = rawTerm in 1..maxTerm
+    val months = if (isTermValid) (if (isYears) rawTerm * 12 else rawTerm) else 0
     val loan = FinancialCalculator.calculateLoan(
         principal = principal,
         ratePercent = rate,
         isAnnualRate = isAnnual,
-        termMonths = months.coerceAtMost(360),
+        termMonths = months,
         includeTurkeyConsumerTax = includeTrTax
     )
 
@@ -556,14 +567,54 @@ fun LoanScreen(
                             strings.loanMonths to !isYears,
                             strings.loanYears to isYears
                         ),
-                        onClickIndex = { idx -> isYears = (idx == 1) }
+                        onClickIndex = { idx ->
+                            val nextIsYears = (idx == 1)
+                            if (nextIsYears != isYears) {
+                                isYears = nextIsYears
+                                val currentVal = termText.toIntOrNull()
+                                if (currentVal != null) {
+                                    if (nextIsYears && currentVal > FinancialCalculator.MAX_LOAN_YEARS) {
+                                        val convertedYears = (currentVal / 12).coerceIn(1, FinancialCalculator.MAX_LOAN_YEARS)
+                                        termText = convertedYears.toString()
+                                        termLimitWarning = false
+                                    } else if (!nextIsYears && currentVal <= FinancialCalculator.MAX_LOAN_YEARS) {
+                                        termLimitWarning = false
+                                    }
+                                }
+                            }
+                        }
                     )
                     FinanceInputCard(
                         label = strings.loanTerm,
                         value = termText,
                         suffix = if (isYears) strings.loanYears else strings.loanMonths,
-                        onValueChange = { termText = it }
+                        allowDecimal = false,
+                        onValueChange = { next ->
+                            if (next.isEmpty()) {
+                                termText = ""
+                                termLimitWarning = false
+                            } else {
+                                val parsed = next.toIntOrNull()
+                                if (parsed != null) {
+                                    if (parsed > maxTerm) {
+                                        termLimitWarning = true
+                                    } else {
+                                        termText = next
+                                        termLimitWarning = false
+                                    }
+                                }
+                            }
+                        }
                     )
+                    if (termLimitWarning) {
+                        Text(
+                            text = strings.loanMaxTermWarning,
+                            color = palette.errorRed,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                    }
                 }
             }
             item {

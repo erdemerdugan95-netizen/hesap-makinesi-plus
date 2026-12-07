@@ -1,5 +1,6 @@
 package com.hesapmakinesiplus.app
 
+import com.hesapmakinesiplus.app.domain.engine.CalculatorInputHelper
 import com.hesapmakinesiplus.app.domain.engine.MathErrorType
 import com.hesapmakinesiplus.app.domain.engine.MathEvalResult
 import com.hesapmakinesiplus.app.domain.engine.MathExpressionEngine
@@ -9,6 +10,8 @@ import com.hesapmakinesiplus.app.domain.model.AppLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.math.BigDecimal
+import kotlin.math.E
 import kotlin.math.PI
 
 class MathExpressionEngineTest {
@@ -71,5 +74,66 @@ class MathExpressionEngineTest {
 
         val domainLog = MathExpressionEngine.evaluate("log(0)")
         assertEquals(MathEvalResult.Error(MathErrorType.DOMAIN_ERROR), domainLog)
+    }
+
+    private fun assertBigDecimalEquals(expected: String, actual: BigDecimal) {
+        val exp = BigDecimal(expected)
+        assertTrue(
+            "Expected $expected, got ${actual.toPlainString()}",
+            exp.compareTo(actual) == 0
+        )
+    }
+
+    @Test
+    fun scientificNotation_evaluatesAndFormatsWithoutEulerConfusion() {
+        val plusRes = MathExpressionEngine.evaluate("1.0E12+5") as MathEvalResult.Success
+        assertBigDecimalEquals("1000000000005", plusRes.exactValue)
+        assertEquals("1.000.000.000.005", NumberFormatter.formatBigDecimal(plusRes.exactValue, AppLanguage.TURKISH))
+        assertEquals("1000000000005", CalculatorInputHelper.toRawPlain(plusRes.exactValue))
+
+        val negExp = MathExpressionEngine.evaluate("1.0E-5+1") as MathEvalResult.Success
+        assertBigDecimalEquals("1.00001", negExp.exactValue)
+
+        val posExp = MathExpressionEngine.evaluate("2.5E+12×2") as MathEvalResult.Success
+        assertBigDecimalEquals("5000000000000", posExp.exactValue)
+
+        assertEquals("1,0E-5 + 1", NumberFormatter.formatExpressionForDisplay("1.0E-5+1", AppLanguage.TURKISH))
+
+        // Lowercase 'e' with + remains Euler's constant: 2*e + 1
+        assertEquals(2.0 * E + 1.0, evalSuccess("2e+1"), 1e-9)
+    }
+
+    @Test
+    fun decimalInput_afterPercentPiAndConstants_autoInsertsMultiplication() {
+        val afterPercent = CalculatorInputHelper.appendDecimal("50%", justEvaluated = false, hasError = false)
+        assertEquals("50%×0.", afterPercent)
+        assertEquals(0.25, evalSuccess("${afterPercent}5"), 1e-9)
+
+        val afterPi = CalculatorInputHelper.appendDecimal("π", justEvaluated = false, hasError = false)
+        assertEquals("π×0.", afterPi)
+        assertEquals(PI * 0.5, evalSuccess("${afterPi}5"), 1e-9)
+
+        val afterParen = CalculatorInputHelper.appendDecimal("(2+3)", justEvaluated = false, hasError = false)
+        assertEquals("(2+3)×0.", afterParen)
+        assertEquals(2.5, evalSuccess("${afterParen}5"), 1e-9)
+
+        // Do not append extra decimal inside scientific notation
+        val afterSci = CalculatorInputHelper.appendDecimal("1.5E-6", justEvaluated = false, hasError = false)
+        assertEquals("1.5E-6", afterSci)
+    }
+
+    @Test
+    fun largeNumbers_preservePrecisionBeyond13Digits() {
+        val sum15 = MathExpressionEngine.evaluate("123456789012345+1") as MathEvalResult.Success
+        assertBigDecimalEquals("123456789012346", sum15.exactValue)
+        assertEquals("123.456.789.012.346", NumberFormatter.formatBigDecimal(sum15.exactValue, AppLanguage.TURKISH))
+
+        val sum18 = MathExpressionEngine.evaluate("999999999999999999+1") as MathEvalResult.Success
+        assertBigDecimalEquals("1000000000000000000", sum18.exactValue)
+
+        assertEquals(12345678901234.0, NumberFormatter.cleanDouble(12345678901234.0), 0.0)
+
+        val fact20 = MathExpressionEngine.evaluate("20!") as MathEvalResult.Success
+        assertBigDecimalEquals("2432902008176640000", fact20.exactValue)
     }
 }

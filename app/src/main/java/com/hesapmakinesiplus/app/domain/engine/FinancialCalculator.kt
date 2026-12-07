@@ -12,6 +12,9 @@ import kotlin.math.pow
 
 object FinancialCalculator {
 
+    const val MAX_LOAN_MONTHS = 360
+    const val MAX_LOAN_YEARS = 30
+
     fun calculatePercentage(
         mode: PercentageMode,
         firstValue: Double,
@@ -118,7 +121,7 @@ object FinancialCalculator {
         termMonths: Int,
         includeTurkeyConsumerTax: Boolean = false
     ): LoanResult? {
-        if (principal <= 0.0 || termMonths <= 0 || ratePercent < 0.0) return null
+        if (principal <= 0.0 || termMonths !in 1..MAX_LOAN_MONTHS || ratePercent < 0.0) return null
 
         val baseMonthlyRate = if (isAnnualRate) (ratePercent / 12.0) / 100.0 else ratePercent / 100.0
         val taxMultiplier = if (includeTurkeyConsumerTax) 0.30 else 0.0 // 15% KKDF + 15% BSMV on interest

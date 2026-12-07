@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.hesapmakinesiplus.app.HesapMakinesiApp
+import com.hesapmakinesiplus.app.domain.engine.CalculatorInputHelper
 import com.hesapmakinesiplus.app.domain.engine.MathErrorType
 import com.hesapmakinesiplus.app.domain.engine.MathEvalResult
 import com.hesapmakinesiplus.app.domain.engine.MathExpressionEngine
@@ -129,14 +130,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onDecimal() {
         _calcState.update { state ->
-            val base = if (state.justEvaluated || state.errorType != null) "0" else state.rawExpression.ifEmpty { "0" }
-            // Check current number token for existing decimal point
-            val lastOpIndex = base.indexOfLast { it in charArrayOf('+', '-', '×', '÷', '*', '/', '(', '^') }
-            val currentToken = base.substring(lastOpIndex + 1)
-            if (currentToken.contains('.') || currentToken.contains(',')) {
+            val nextRaw = CalculatorInputHelper.appendDecimal(
+                rawExpression = state.rawExpression,
+                justEvaluated = state.justEvaluated,
+                hasError = state.errorType != null
+            )
+            if (!state.justEvaluated && state.errorType == null && nextRaw == state.rawExpression) {
                 return@update state
             }
-            val nextRaw = if (currentToken.isEmpty()) "${base}0." else "$base."
             buildUpdatedState(
                 rawExpression = nextRaw,
                 lastExpression = if (state.justEvaluated) "" else state.lastExpression,
@@ -280,10 +281,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         when (val eval = MathExpressionEngine.evaluate(trimmedRaw, angleMode.value, autoCloseParentheses = true)) {
             is MathEvalResult.Success -> {
                 val formattedExpr = NumberFormatter.formatExpressionForDisplay(trimmedRaw, lang)
-                val formattedRes = NumberFormatter.formatNumber(eval.value, lang)
-                val rawPlain = NumberFormatter.cleanDouble(eval.value).let {
-                    if (it % 1.0 == 0.0 && kotlin.math.abs(it) < 1e12) it.toLong().toString() else it.toString()
-                }
+                val formattedRes = NumberFormatter.formatBigDecimal(eval.exactValue, lang)
+                val rawPlain = CalculatorInputHelper.toRawPlain(eval.exactValue)
                 val mode = if (state.isScientific) CalculatorMode.SCIENTIFIC else CalculatorMode.STANDARD
 
                 // Save to persistent SQLite history if it's an actual calculation (not just pressing = on "5")
@@ -323,18 +322,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadFromHistory(item: HistoryItem) {
         val lang = language.value
-        val parsed = NumberFormatter.parseFormattedNumber(item.result, lang)
-            ?: NumberFormatter.parseInput(item.result)
-        val rawPlain = if (parsed != null) {
-            if (parsed % 1.0 == 0.0 && kotlin.math.abs(parsed) < 1e12) parsed.toLong().toString() else parsed.toString()
-        } else {
-            "0"
-        }
+        val parsedBd = NumberFormatter.parseFormattedBigDecimal(item.result, lang)
+            ?: NumberFormatter.parseBigDecimalInput(item.result)
+        val rawPlain = parsedBd?.let { CalculatorInputHelper.toRawPlain(it) } ?: "0"
         _calcState.update { state ->
             CalculatorUiState(
                 rawExpression = rawPlain,
                 lastExpression = item.expression,
-                displayResult = parsed?.let { NumberFormatter.formatNumber(it, lang) } ?: item.result,
+                displayResult = parsedBd?.let { NumberFormatter.formatBigDecimal(it, lang) } ?: item.result,
                 previewResult = "",
                 justEvaluated = true,
                 isScientific = item.mode == CalculatorMode.SCIENTIFIC || state.isScientific,
@@ -376,9 +371,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
         if (state.justEvaluated && state.rawExpression.isNotEmpty()) {
-            val v = state.rawExpression.toDoubleOrNull()
+            val v = state.rawExpression.toBigDecimalOrNull()
             if (v != null) {
-                _calcState.value = state.copy(displayResult = NumberFormatter.formatNumber(v, lang))
+                _calcState.value = state.copy(displayResult = NumberFormatter.formatBigDecimal(v, lang))
             }
         } else {
             _calcState.value = buildUpdatedState(
@@ -419,10 +414,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         val trimmed = rawExpression.trimEnd('+', '-', '×', '÷', '^')
-        val isPlainLiteral = trimmed.toDoubleOrNull() != null
+        val isPlainLiteral = trimmed.toBigDecimalOrNull() != null
         val preview = if (rawExpression.isNotEmpty() && trimmed.isNotEmpty() && !isPlainLiteral) {
             when (val eval = MathExpressionEngine.evaluate(trimmed, angleMode.value, autoCloseParentheses = true)) {
-                is MathEvalResult.Success -> NumberFormatter.formatNumber(eval.value, lang)
+                is MathEvalResult.Success -> NumberFormatter.formatBigDecimal(eval.exactValue, lang)
                 else -> ""
             }
         } else ""

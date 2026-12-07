@@ -9,6 +9,7 @@ import com.hesapmakinesiplus.app.domain.model.UnitCategory
 import com.hesapmakinesiplus.app.domain.model.VatDirection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class FinancialAndUnitTest {
@@ -91,6 +92,34 @@ class FinancialAndUnitTest {
         val totalPrincipalPaid = loan.schedule.sumOf { it.principalPart }
         assertEquals(100_000.0, totalPrincipalPaid, 1e-4)
         assertEquals(0.0, loan.schedule.last().remainingBalance, 1e-4)
+    }
+
+    @Test
+    fun loanTermLimits_enforcesMax360Months() {
+        val maxValid = FinancialCalculator.calculateLoan(
+            principal = 100_000.0,
+            ratePercent = 2.5,
+            isAnnualRate = false,
+            termMonths = FinancialCalculator.MAX_LOAN_MONTHS
+        )
+        assertNotNull(maxValid)
+        assertEquals(360, maxValid!!.schedule.size)
+
+        val over30Years = FinancialCalculator.calculateLoan(
+            principal = 100_000.0,
+            ratePercent = 2.5,
+            isAnnualRate = false,
+            termMonths = 35 * 12
+        )
+        assertNull(over30Years)
+
+        val over360Months = FinancialCalculator.calculateLoan(
+            principal = 100_000.0,
+            ratePercent = 2.5,
+            isAnnualRate = false,
+            termMonths = 361
+        )
+        assertNull(over360Months)
     }
 
     @Test

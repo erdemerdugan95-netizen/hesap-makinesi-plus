@@ -1,6 +1,8 @@
 package com.hesapmakinesiplus.app.domain.engine
 
 import com.hesapmakinesiplus.app.domain.model.AngleMode
+import java.math.BigDecimal
+import java.math.MathContext
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.acos
@@ -24,18 +26,26 @@ enum class MathErrorType {
 }
 
 sealed interface MathEvalResult {
-    data class Success(val value: Double) : MathEvalResult
+    data class Success(
+        val value: Double,
+        val exactValue: BigDecimal = BigDecimal.valueOf(value)
+    ) : MathEvalResult
     data class Error(val type: MathErrorType) : MathEvalResult
 }
 
 /**
  * Recursive-descent mathematical expression evaluator supporting standard arithmetic,
- * calculator-style percentage semantics, scientific functions, constants, and implicit multiplication.
+ * BigDecimal high-precision operations, scientific notation, calculator-style percentage semantics,
+ * scientific functions, constants, and implicit multiplication.
  */
 object MathExpressionEngine {
 
+    private val MC: MathContext = MathContext.DECIMAL128
+    private val MAX_MAGNITUDE = BigDecimal("1E308")
+    private val ZERO_SNAP_THRESHOLD = BigDecimal("1E-12")
+
     private sealed interface Token {
-        data class Number(val value: Double) : Token
+        data class Number(val value: BigDecimal) : Token
         data class Func(val name: String) : Token
         data class Constant(val name: String) : Token
         data class Op(val symbol: Char) : Token
@@ -61,11 +71,18 @@ object MathExpressionEngine {
             if (parser.hasMore()) {
                 return MathEvalResult.Error(MathErrorType.SYNTAX_ERROR)
             }
-            if (result.isNaN()) return MathEvalResult.Error(MathErrorType.DOMAIN_ERROR)
-            if (result.isInfinite()) return MathEvalResult.Error(MathErrorType.OVERFLOW)
-            MathEvalResult.Success(NumberFormatter.cleanDouble(result))
+            if (result.abs() > MAX_MAGNITUDE) {
+                return MathEvalResult.Error(MathErrorType.OVERFLOW)
+            }
+            val cleaned = NumberFormatter.cleanBigDecimal(result)
+            val asDouble = cleaned.toDouble()
+            if (asDouble.isNaN()) return MathEvalResult.Error(MathErrorType.DOMAIN_ERROR)
+            if (asDouble.isInfinite()) return MathEvalResult.Error(MathErrorType.OVERFLOW)
+            MathEvalResult.Success(value = if (asDouble == -0.0) 0.0 else asDouble, exactValue = cleaned)
         } catch (e: MathEvalException) {
             MathEvalResult.Error(e.type)
+        } catch (_: ArithmeticException) {
+            MathEvalResult.Error(MathErrorType.OVERFLOW)
         } catch (_: Exception) {
             MathEvalResult.Error(MathErrorType.SYNTAX_ERROR)
         }
@@ -96,8 +113,33 @@ object MathExpressionEngine {
                             break
                         }
                     }
+                    // Parse scientific notation exponent (e.g., 1.0E12, 2.5E-6, 1E+12, 1e12)
+                    // Lowercase 'e' followed by + / - (e.g., 2e+1) remains Euler's constant multiplication.
+                    if (i < input.length && (input[i] == 'E' || input[i] == 'e')) {
+                        val expChar = input[i]
+                        val next1 = input.getOrNull(i + 1)
+                        val next2 = input.getOrNull(i + 2)
+                        val isSciExp = when {
+                            next1 != null && next1.isDigit() -> true
+                            expChar == 'E' && (next1 == '+' || next1 == '-') && next2 != null && next2.isDigit() -> true
+                            else -> false
+                        }
+                        if (isSciExp) {
+                            i++ // consume E/e
+                            if (i < input.length && (input[i] == '+' || input[i] == '-')) {
+                                i++
+                            }
+                            while (i < input.length && input[i].isDigit()) {
+                                i++
+                            }
+                        }
+                    }
                     val numStr = input.substring(start, i).replace(',', '.')
-                    val num = numStr.toDoubleOrNull() ?: throw MathEvalException(MathErrorType.SYNTAX_ERROR)
+                    val num = try {
+                        BigDecimal(numStr)
+                    } catch (_: NumberFormatException) {
+                        throw MathEvalException(MathErrorType.SYNTAX_ERROR)
+                    }
                     rawTokens.add(Token.Number(num))
                 }
                 ch == '+' || ch == '-' || ch == '^' -> {
@@ -193,21 +235,20 @@ object MathExpressionEngine {
 
         private fun consume(): Token = tokens[pos++]
 
-        fun parseExpression(): Double {
+        fun parseExpression(): BigDecimal {
             var left = parseTerm()
             while (true) {
                 val next = peek()
                 if (next is Token.Op && (next.symbol == '+' || next.symbol == '-')) {
                     consume()
                     // Check if right-hand term ends with a standalone percentage (e.g., 200 + 10% -> 200 + 20)
-                    val termStartPos = pos
                     val rightTerm = parseTermWithPercentInfo()
                     val valueToApply = if (rightTerm.endedWithPercent && rightTerm.wasSingleFactor) {
-                        left * rightTerm.value
+                        left.multiply(rightTerm.value, MC)
                     } else {
                         rightTerm.value
                     }
-                    left = if (next.symbol == '+') left + valueToApply else left - valueToApply
+                    left = if (next.symbol == '+') left.add(valueToApply, MC) else left.subtract(valueToApply, MC)
                 } else {
                     break
                 }
@@ -216,12 +257,12 @@ object MathExpressionEngine {
         }
 
         private data class TermResult(
-            val value: Double,
+            val value: BigDecimal,
             val endedWithPercent: Boolean,
             val wasSingleFactor: Boolean
         )
 
-        private fun parseTerm(): Double = parseTermWithPercentInfo().value
+        private fun parseTerm(): BigDecimal = parseTermWithPercentInfo().value
 
         private fun parseTermWithPercentInfo(): TermResult {
             val first = parsePowerWithPercentInfo()
@@ -234,10 +275,12 @@ object MathExpressionEngine {
                     consume()
                     val right = parsePower()
                     if (next.symbol == '*') {
-                        left *= right
+                        left = left.multiply(right, MC)
                     } else {
-                        if (abs(right) < 1e-15) throw MathEvalException(MathErrorType.DIVISION_BY_ZERO)
-                        left /= right
+                        if (right.compareTo(BigDecimal.ZERO) == 0) {
+                            throw MathEvalException(MathErrorType.DIVISION_BY_ZERO)
+                        }
+                        left = left.divide(right, MC)
                     }
                 } else {
                     break
@@ -250,7 +293,7 @@ object MathExpressionEngine {
             )
         }
 
-        private fun parsePower(): Double = parsePowerWithPercentInfo().value
+        private fun parsePower(): BigDecimal = parsePowerWithPercentInfo().value
 
         private fun parsePowerWithPercentInfo(): TermResult {
             val base = parseUnaryWithPercentInfo()
@@ -258,9 +301,21 @@ object MathExpressionEngine {
             return if (next is Token.Op && next.symbol == '^') {
                 consume()
                 val exponent = parsePower() // right-associative
-                val powered = base.value.pow(exponent)
-                if (powered.isNaN()) throw MathEvalException(MathErrorType.DOMAIN_ERROR)
-                if (powered.isInfinite()) throw MathEvalException(MathErrorType.OVERFLOW)
+                val expDouble = exponent.toDouble()
+                val isIntegerExponent = exponent.stripTrailingZeros().scale() <= 0
+                val powered = if (isIntegerExponent && abs(expDouble) <= 999.0) {
+                    val intExp = exponent.toInt()
+                    if (base.value.compareTo(BigDecimal.ZERO) == 0 && intExp < 0) {
+                        throw MathEvalException(MathErrorType.DIVISION_BY_ZERO)
+                    }
+                    base.value.pow(intExp, MC)
+                } else {
+                    val dPowered = base.value.toDouble().pow(expDouble)
+                    if (dPowered.isNaN()) throw MathEvalException(MathErrorType.DOMAIN_ERROR)
+                    if (dPowered.isInfinite()) throw MathEvalException(MathErrorType.OVERFLOW)
+                    BigDecimal.valueOf(dPowered)
+                }
+                if (powered.abs() > MAX_MAGNITUDE) throw MathEvalException(MathErrorType.OVERFLOW)
                 TermResult(powered, endedWithPercent = false, wasSingleFactor = false)
             } else {
                 base
@@ -272,7 +327,7 @@ object MathExpressionEngine {
             return if (next is Token.Op && (next.symbol == '+' || next.symbol == '-')) {
                 consume()
                 val inner = parseUnaryWithPercentInfo()
-                val v = if (next.symbol == '-') -inner.value else inner.value
+                val v = if (next.symbol == '-') inner.value.negate() else inner.value
                 TermResult(v, endedWithPercent = inner.endedWithPercent, wasSingleFactor = inner.wasSingleFactor)
             } else {
                 parsePostfix()
@@ -286,7 +341,7 @@ object MathExpressionEngine {
                 when (peek()) {
                     is Token.Percent -> {
                         consume()
-                        value /= 100.0
+                        value = value.divide(BigDecimal(100), MC)
                         endedWithPercent = true
                     }
                     is Token.Factorial -> {
@@ -300,7 +355,7 @@ object MathExpressionEngine {
             return TermResult(value, endedWithPercent = endedWithPercent, wasSingleFactor = true)
         }
 
-        private fun parsePrimary(): Double {
+        private fun parsePrimary(): BigDecimal {
             val token = peek() ?: throw MathEvalException(MathErrorType.SYNTAX_ERROR)
             return when (token) {
                 is Token.Number -> {
@@ -310,8 +365,8 @@ object MathExpressionEngine {
                 is Token.Constant -> {
                     consume()
                     when (token.name) {
-                        "pi" -> PI
-                        "e" -> kotlin.math.E
+                        "pi" -> BigDecimal.valueOf(PI)
+                        "e" -> BigDecimal.valueOf(kotlin.math.E)
                         else -> throw MathEvalException(MathErrorType.SYNTAX_ERROR)
                     }
                 }
@@ -339,7 +394,10 @@ object MathExpressionEngine {
             }
         }
 
-        private fun applyFunction(name: String, arg: Double): Double {
+        private fun applyFunction(name: String, argBd: BigDecimal): BigDecimal {
+            if (name == "abs") return argBd.abs()
+            val arg = argBd.toDouble()
+            if (arg.isInfinite()) throw MathEvalException(MathErrorType.OVERFLOW)
             val res = when (name) {
                 "sin" -> {
                     val rad = if (angleMode == AngleMode.DEG) Math.toRadians(arg) else arg
@@ -382,24 +440,25 @@ object MathExpressionEngine {
                     if (arg <= 0.0) throw MathEvalException(MathErrorType.DOMAIN_ERROR)
                     ln(arg)
                 }
-                "abs" -> abs(arg)
                 "exp" -> exp(arg)
                 else -> throw MathEvalException(MathErrorType.SYNTAX_ERROR)
             }
             if (res.isNaN()) throw MathEvalException(MathErrorType.DOMAIN_ERROR)
             if (res.isInfinite()) throw MathEvalException(MathErrorType.OVERFLOW)
-            return if (abs(res) < 1e-12) 0.0 else res
+            val bd = if (abs(res) < 1e-12) BigDecimal.ZERO else BigDecimal.valueOf(res)
+            return if (bd.abs() < ZERO_SNAP_THRESHOLD) BigDecimal.ZERO else bd
         }
 
-        private fun factorial(n: Double): Double {
-            if (n < 0.0 || abs(n - kotlin.math.round(n)) > 1e-9) {
+        private fun factorial(nBd: BigDecimal): BigDecimal {
+            val n = nBd.toDouble()
+            if (n < 0.0 || nBd.stripTrailingZeros().scale() > 0) {
                 throw MathEvalException(MathErrorType.DOMAIN_ERROR)
             }
-            val intVal = kotlin.math.round(n).toInt()
-            if (intVal > 170) throw MathEvalException(MathErrorType.OVERFLOW)
-            var acc = 1.0
+            if (n > 170.0) throw MathEvalException(MathErrorType.OVERFLOW)
+            val intVal = nBd.toInt()
+            var acc = BigDecimal.ONE
             for (k in 2..intVal) {
-                acc *= k
+                acc = acc.multiply(BigDecimal(k), MC)
             }
             return acc
         }
