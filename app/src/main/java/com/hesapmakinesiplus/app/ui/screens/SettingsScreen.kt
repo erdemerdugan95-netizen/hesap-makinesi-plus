@@ -140,85 +140,56 @@ fun SettingsScreen(
                 .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Brand Header + Tagline + Swoosh
-            Column(
+            // Purple Gradient "Premium Üyelik" Banner Card (Top)
+            val bannerShape = RoundedCornerShape(14.dp)
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .heightIn(min = 60.dp)
+                    .shadow(
+                        elevation = 8.dp,
+                        shape = bannerShape,
+                        ambientColor = palette.purpleShadowColor,
+                        spotColor = palette.purpleShadowColor
+                    )
+                    .clip(bannerShape)
+                    .background(palette.operatorBrush)
+                    .clickable { activeDialog = SettingsDialog.PREMIUM }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    AppLogoIcon(size = 54.dp, cornerRadius = 14.dp)
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column {
-                        Text(
-                            text = strings.appTitleMain,
-                            color = palette.textPrimary,
-                            fontSize = 21.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(palette.plusBadgeBrush)
-                                .padding(horizontal = 12.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = strings.appTitleBadge,
-                                color = Color.White,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1
-                            )
-                        }
-                    }
+                CrownIcon(color = Color.White, size = 28.dp)
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = strings.settingsPremiumTitle,
+                        color = Color.White,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = strings.settingsPremiumSubtitle,
+                        color = Color.White.copy(alpha = 0.88f),
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Text(
-                    text = strings.tagline,
-                    color = palette.textSecondary,
-                    fontSize = 14.sp,
-                    fontStyle = FontStyle.Italic,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                // Curved purple gradient swoosh underneath tagline
-                Canvas(
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(
                     modifier = Modifier
-                        .width(190.dp)
-                        .height(12.dp)
-                        .padding(top = 3.dp)
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.82f)),
+                    contentAlignment = Alignment.Center
                 ) {
-                    val path = Path().apply {
-                        moveTo(0f, size.height * 0.85f)
-                        quadraticTo(
-                            size.width * 0.50f,
-                            0f,
-                            size.width,
-                            size.height * 0.65f
-                        )
-                    }
-                    drawPath(
-                        path = path,
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                palette.accentPurple.copy(alpha = 0.08f),
-                                palette.accentPurple,
-                                palette.accentPurple.copy(alpha = 0.25f)
-                            )
-                        ),
-                        style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        tint = palette.opGradientBottom,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
@@ -294,56 +265,85 @@ fun SettingsScreen(
                 onClick = { activeDialog = SettingsDialog.CONTACT }
             )
 
-            // Purple Gradient "Premium Sürüm" Banner Card
-            val bannerShape = RoundedCornerShape(14.dp)
-            Row(
+            // Brand Header + Tagline + Swoosh (Bottom)
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 60.dp)
-                    .shadow(
-                        elevation = 8.dp,
-                        shape = bannerShape,
-                        ambientColor = palette.purpleShadowColor,
-                        spotColor = palette.purpleShadowColor
-                    )
-                    .clip(bannerShape)
-                    .background(palette.operatorBrush)
-                    .clickable { activeDialog = SettingsDialog.PREMIUM }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(top = 8.dp, bottom = 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                CrownIcon(color = Color.White, size = 28.dp)
-                Spacer(modifier = Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = strings.settingsPremiumTitle,
-                        color = Color.White,
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = strings.settingsPremiumSubtitle,
-                        color = Color.White.copy(alpha = 0.88f),
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.82f)),
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = null,
-                        tint = palette.opGradientBottom,
-                        modifier = Modifier.size(18.dp)
+                    AppLogoIcon(size = 54.dp, cornerRadius = 14.dp)
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Column {
+                        Text(
+                            text = strings.appTitleMain,
+                            color = palette.textPrimary,
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(palette.plusBadgeBrush)
+                                .padding(horizontal = 12.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = strings.appTitleBadge,
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Text(
+                    text = strings.tagline,
+                    color = palette.textSecondary,
+                    fontSize = 14.sp,
+                    fontStyle = FontStyle.Italic,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                // Curved purple gradient swoosh underneath tagline
+                Canvas(
+                    modifier = Modifier
+                        .width(190.dp)
+                        .height(12.dp)
+                        .padding(top = 3.dp)
+                ) {
+                    val path = Path().apply {
+                        moveTo(0f, size.height * 0.85f)
+                        quadraticTo(
+                            size.width * 0.50f,
+                            0f,
+                            size.width,
+                            size.height * 0.65f
+                        )
+                    }
+                    drawPath(
+                        path = path,
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                palette.accentPurple.copy(alpha = 0.08f),
+                                palette.accentPurple,
+                                palette.accentPurple.copy(alpha = 0.25f)
+                            )
+                        ),
+                        style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
                     )
                 }
             }
