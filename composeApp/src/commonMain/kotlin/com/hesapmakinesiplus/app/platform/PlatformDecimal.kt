@@ -14,6 +14,9 @@ interface PlatformDecimal {
     fun abs(): PlatformDecimal
     fun powInt(exponent: Int): PlatformDecimal
     operator fun compareTo(other: PlatformDecimal): Int
+    fun isZero(): Boolean
+    fun isWholeNumber(): Boolean
+    fun toIntOrNull(): Int?
     fun toDouble(): Double
     fun toPlainString(): String
     fun toCleanedPlainString(): String
@@ -21,6 +24,7 @@ interface PlatformDecimal {
 
 interface PlatformDecimalFactory {
     val zero: PlatformDecimal
+    val one: PlatformDecimal
     fun fromString(raw: String): PlatformDecimal?
     fun fromDouble(value: Double): PlatformDecimal
 }

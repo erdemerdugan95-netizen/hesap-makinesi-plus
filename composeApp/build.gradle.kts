@@ -12,8 +12,18 @@ kotlin {
         minSdk = 24
     }
 
-    iosArm64()
-    iosSimulatorArm64()
+    listOf(
+        iosArm64(),
+        iosSimulatorArm64()
+    ).forEach { iosTarget ->
+        iosTarget.binaries.framework {
+            baseName = "ComposeApp"
+            isStatic = true
+        }
+        iosTarget.compilations.getByName("main").cinterops.create("sqlite3") {
+            definitionFile.set(project.file("src/nativeInterop/cinterop/sqlite3.def"))
+        }
+    }
 
     sourceSets {
         commonMain.dependencies {
@@ -23,12 +33,19 @@ kotlin {
             api(libs.cmp.ui)
             api(libs.cmp.ui.tooling.preview)
             api(libs.cmp.material.icons.extended)
+            implementation(libs.bignum)
+            implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.ktor.client.core)
         }
         androidMain.dependencies {
             implementation(libs.androidx.core.ktx)
         }
+        iosMain.dependencies {
+            implementation(libs.ktor.client.darwin)
+        }
         commonTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.bignum)
         }
     }
 }

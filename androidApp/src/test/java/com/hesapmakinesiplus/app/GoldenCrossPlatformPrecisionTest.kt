@@ -4,10 +4,15 @@ import com.hesapmakinesiplus.app.domain.engine.CalculatorInputHelper
 import com.hesapmakinesiplus.app.domain.engine.MathErrorType
 import com.hesapmakinesiplus.app.domain.engine.MathEvalResult
 import com.hesapmakinesiplus.app.domain.engine.MathExpressionEngine
+import com.hesapmakinesiplus.app.domain.engine.MultiplatformCalculatorInputHelper
+import com.hesapmakinesiplus.app.domain.engine.MultiplatformEvalResult
+import com.hesapmakinesiplus.app.domain.engine.MultiplatformMathEngine
+import com.hesapmakinesiplus.app.domain.engine.MultiplatformNumberFormatter
 import com.hesapmakinesiplus.app.domain.engine.NumberFormatter
 import com.hesapmakinesiplus.app.domain.model.AngleMode
 import com.hesapmakinesiplus.app.domain.model.AppLanguage
 import com.hesapmakinesiplus.app.platform.AndroidPlatformDecimalFactory
+import com.hesapmakinesiplus.app.platform.BignumPlatformDecimalFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -15,13 +20,17 @@ import org.junit.Test
 import java.math.BigDecimal
 
 /**
- * Golden comparison scenarios designed to move into `commonTest` during Phase 4.2
- * so Android `java.math.BigDecimal` (DECIMAL128) and iOS `ionspin/bignum` (34-digit
- * ROUND_HALF_TO_EVEN) can be cross-verified against identical edge-case vectors.
+ * Cross-verifies Android `java.math.BigDecimal` (DECIMAL128) against the multiplatform
+ * `ionspin/bignum 0.4.0` engine (`34` digits, `ROUND_HALF_TO_EVEN`) used by iOS across
+ * identical golden calculation, rounding, threshold, scientific notation, and overflow vectors.
  */
 class GoldenCrossPlatformPrecisionTest {
 
     private val decimalFactory = AndroidPlatformDecimalFactory
+    private val bignumFactory = BignumPlatformDecimalFactory
+    private val bignumEngine = MultiplatformMathEngine(bignumFactory)
+    private val bignumFormatter = MultiplatformNumberFormatter(bignumFactory)
+    private val bignumInputHelper = MultiplatformCalculatorInputHelper(bignumFactory)
 
     @Test
     fun goldenVector_scientificNotationAndEulerDisambiguation() {
@@ -99,5 +108,68 @@ class GoldenCrossPlatformPrecisionTest {
 
         val pct = MathExpressionEngine.evaluate("50%") as MathEvalResult.Success
         assertEquals(0, pct.exactValue.compareTo(BigDecimal("0.5")))
+    }
+
+    @Test
+    fun androidBigDecimal_matchesBignum040_acrossAllGoldenVectors() {
+        val expressions = listOf(
+            "2+3×4",
+            "0.1+0.2",
+            "1÷3",
+            "200+10%",
+            "1.0E12+5",
+            "1.5E-6×2",
+            "1234567890123456×2",
+            "9999999999999999",
+            "10000000000000000",
+            "-2^3+5",
+            "2^-2",
+            "0.00000000000001",
+            "sin(30)",
+            "cos(60)",
+            "sqrt(2)",
+            "π×2",
+            "50%",
+            "5!"
+        )
+        for (expr in expressions) {
+            val androidRes = MathExpressionEngine.evaluate(expr, AngleMode.DEG) as MathEvalResult.Success
+            val bignumRes = bignumEngine.evaluate(expr, AngleMode.DEG) as MultiplatformEvalResult.Success
+
+            assertEquals("Raw plain mismatch for $expr",
+                CalculatorInputHelper.toRawPlain(androidRes.exactValue),
+                bignumInputHelper.toRawPlain(bignumRes.exactValue)
+            )
+            for (lang in AppLanguage.entries) {
+                assertEquals("Formatted ($lang) mismatch for $expr",
+                    NumberFormatter.formatBigDecimal(androidRes.exactValue, lang),
+                    bignumFormatter.formatDecimal(bignumRes.exactValue, lang)
+                )
+            }
+        }
+
+        // Verify Android vs bignum HALF_EVEN 34-digit division + overflow + div-zero parity
+        val androidOneThird = decimalFactory.fromString("1")!! / decimalFactory.fromString("3")!!
+        val bignumOneThird = bignumFactory.fromString("1")!! / bignumFactory.fromString("3")!!
+        assertEquals(androidOneThird.toPlainString(), bignumOneThird.toPlainString())
+        assertEquals(androidOneThird.toCleanedPlainString(), bignumOneThird.toCleanedPlainString())
+
+        // Verify BANKER's rounding tie-breaking parity at 34th significant digit
+        val aEven = "1.0000000000000000000000000000000005"
+        val aOdd = "1.0000000000000000000000000000000015"
+        assertEquals(
+            (decimalFactory.fromString(aEven)!! + decimalFactory.zero).toCleanedPlainString(),
+            (bignumFactory.fromString(aEven)!! + bignumFactory.zero).toCleanedPlainString()
+        )
+        assertEquals(
+            (decimalFactory.fromString(aOdd)!! + decimalFactory.zero).toCleanedPlainString(),
+            (bignumFactory.fromString(aOdd)!! + bignumFactory.zero).toCleanedPlainString()
+        )
+
+        val errorCases = listOf("1E308×10" to MathErrorType.OVERFLOW, "5÷0" to MathErrorType.DIVISION_BY_ZERO, "sqrt(-1)" to MathErrorType.DOMAIN_ERROR)
+        for ((expr, expectedError) in errorCases) {
+            assertEquals(MathEvalResult.Error(expectedError), MathExpressionEngine.evaluate(expr))
+            assertEquals(MultiplatformEvalResult.Error(expectedError), bignumEngine.evaluate(expr))
+        }
     }
 }

@@ -34,6 +34,12 @@ class AndroidPlatformDecimal(val value: BigDecimal) : PlatformDecimal {
     override operator fun compareTo(other: PlatformDecimal): Int =
         value.compareTo((other as AndroidPlatformDecimal).value)
 
+    override fun isZero(): Boolean = value.compareTo(BigDecimal.ZERO) == 0
+
+    override fun isWholeNumber(): Boolean = value.stripTrailingZeros().scale() <= 0
+
+    override fun toIntOrNull(): Int? = runCatching { value.intValueExact() }.getOrNull()
+
     override fun toDouble(): Double = value.toDouble()
 
     override fun toPlainString(): String = value.toPlainString()
@@ -59,6 +65,7 @@ class AndroidPlatformDecimal(val value: BigDecimal) : PlatformDecimal {
 
 object AndroidPlatformDecimalFactory : PlatformDecimalFactory {
     override val zero: PlatformDecimal = AndroidPlatformDecimal(BigDecimal.ZERO)
+    override val one: PlatformDecimal = AndroidPlatformDecimal(BigDecimal.ONE)
 
     override fun fromString(raw: String): PlatformDecimal? =
         raw.trim().toBigDecimalOrNull()?.let(::AndroidPlatformDecimal)
