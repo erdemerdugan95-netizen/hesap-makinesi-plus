@@ -125,6 +125,27 @@ class IosHistoryDataSource : HistoryDataSource {
         }
     }
 
+    internal fun inspectColumnNames(): List<String> = withDb { db ->
+        ensureSchema(db)
+        val cols = mutableListOf<String>()
+        memScoped {
+            val stmtPtr = alloc<CPointerVar<sqlite3_stmt>>()
+            if (sqlite3_prepare_v2(db, "PRAGMA table_info($TABLE_HISTORY);", -1, stmtPtr.ptr, null) == SQLITE_OK) {
+                val stmt = stmtPtr.value
+                if (stmt != null) {
+                    try {
+                        while (sqlite3_step(stmt) == SQLITE_ROW) {
+                            sqlite3_column_text(stmt, 1)?.reinterpret<ByteVar>()?.toKString()?.let(cols::add)
+                        }
+                    } finally {
+                        sqlite3_finalize(stmt)
+                    }
+                }
+            }
+        }
+        cols
+    } ?: emptyList()
+
     private fun ensureSchema(db: CPointer<sqlite3>) {
         val createSql = """
             CREATE TABLE IF NOT EXISTS $TABLE_HISTORY (

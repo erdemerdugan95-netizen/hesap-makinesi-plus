@@ -5,9 +5,11 @@ on:
   push:
     branches:
       - "feat/phase4-3-ios-platform"
+      - "verify/phase4-3-ios-ci"
   pull_request:
     branches:
       - "feat/phase4-3-ios-platform"
+      - "verify/phase4-3-ios-ci"
 
 jobs:
   ios-kmp-build-and-test:
@@ -23,8 +25,11 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Select Xcode 16
-        run: sudo xcode-select -s /Applications/Xcode_16.app/Contents/Developer || xcodebuild -version
+      - name: Inspect Xcode and iOS Simulator SDK versions
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.app/Contents/Developer || true
+          xcodebuild -version
+          xcodebuild -showsdks
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -42,8 +47,22 @@ jobs:
             -sdk iphonesimulator \
             -destination "generic/platform=iOS Simulator" \
             -configuration Debug \
+            -derivedDataPath build/iosDerivedData \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Boot iPhone Simulator, install, and verify launch
+        run: |
+          DEVICE_ID=$(xcrun simctl list devices available "iPhone" | grep -E "iPhone 16|iPhone 15" | head -n 1 | grep -oE "[0-9A-F-]{36}")
+          echo "Booting Simulator UDID: $DEVICE_ID"
+          xcrun simctl boot "$DEVICE_ID"
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          APP_PATH=$(find build/iosDerivedData/Build/Products/Debug-iphonesimulator -name "*.app" | head -n 1)
+          xcrun simctl install "$DEVICE_ID" "$APP_PATH"
+          xcrun simctl launch "$DEVICE_ID" com.hesapmakinesiplus.app
+          sleep 3
+          xcrun simctl terminate "$DEVICE_ID" com.hesapmakinesiplus.app || true
+          xcrun simctl shutdown "$DEVICE_ID" || true
 
       - name: Build iosApp for iOS Device (unsigned archive check)
         run: |
