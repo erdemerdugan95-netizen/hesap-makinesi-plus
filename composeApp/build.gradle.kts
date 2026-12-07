@@ -46,6 +46,7 @@ kotlin {
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.bignum)
+            implementation(libs.cmp.ui.test)
         }
     }
 }

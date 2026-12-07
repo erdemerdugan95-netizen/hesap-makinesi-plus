@@ -4,16 +4,17 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - "feat/phase4-3-ios-platform"
       - "verify/phase4-3-ios-ci"
+      - "feat/phase4-3-ios-platform"
   pull_request:
     branches:
-      - "feat/phase4-3-ios-platform"
       - "verify/phase4-3-ios-ci"
+      - "feat/phase4-3-ios-platform"
 
 jobs:
-  ios-kmp-build-and-test:
-    runs-on: macos-15
+  ios-verification:
+    # Kotlin 2.4.20 + CMP 1.13.0 requires Xcode 26.4+ (preinstalled on macos-26 runners)
+    runs-on: macos-26
 
     steps:
       - name: Checkout repository
@@ -25,22 +26,34 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Inspect Xcode and iOS Simulator SDK versions
+      - name: Select latest Xcode 26.x and inspect iOS Simulator SDK
         run: |
-          sudo xcode-select -s /Applications/Xcode_16.app/Contents/Developer || true
+          set -euo pipefail
+          XCODE_APP=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$XCODE_APP" ] && [ -d "$XCODE_APP/Contents/Developer" ]; then
+            sudo xcode-select -s "$XCODE_APP/Contents/Developer"
+          fi
           xcodebuild -version
           xcodebuild -showsdks
 
-      - name: Setup Gradle
+      - name: Setup Gradle with cache
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Compile iOS Kotlin/Native targets & run iosSimulatorArm64Test
+      - name: Compile iOS targets, cinterop, Ktor Darwin & run iosSimulatorArm64Test
         run: |
+          set -euo pipefail
           chmod +x ./gradlew
-          ./gradlew :composeApp:compileKotlinIosSimulatorArm64 :composeApp:compileKotlinIosArm64 :composeApp:linkDebugFrameworkIosSimulatorArm64 :composeApp:iosSimulatorArm64Test --console=plain
+          ./gradlew \
+            :composeApp:compileCommonMainKotlinMetadata \
+            :composeApp:compileKotlinIosSimulatorArm64 \
+            :composeApp:compileKotlinIosArm64 \
+            :composeApp:linkDebugFrameworkIosSimulatorArm64 \
+            :composeApp:iosSimulatorArm64Test \
+            --console=plain --stacktrace
 
       - name: Build iosApp for iOS Simulator via Xcode
         run: |
+          set -euo pipefail
           xcodebuild \
             -project iosApp/iosApp.xcodeproj \
             -scheme iosApp \
@@ -53,19 +66,22 @@ jobs:
 
       - name: Boot iPhone Simulator, install, and verify launch
         run: |
-          DEVICE_ID=$(xcrun simctl list devices available "iPhone" | grep -E "iPhone 16|iPhone 15" | head -n 1 | grep -oE "[0-9A-F-]{36}")
-          echo "Booting Simulator UDID: $DEVICE_ID"
+          set -euo pipefail
+          DEVICE_ID=$(xcrun simctl list devices available "iPhone" | grep -E "iPhone (17|16|15)" | head -n 1 | grep -oE "[0-9A-F-]{36}")
+          echo "Using Simulator UDID: $DEVICE_ID"
           xcrun simctl boot "$DEVICE_ID"
           xcrun simctl bootstatus "$DEVICE_ID" -b
           APP_PATH=$(find build/iosDerivedData/Build/Products/Debug-iphonesimulator -name "*.app" | head -n 1)
+          echo "Installing App: $APP_PATH"
           xcrun simctl install "$DEVICE_ID" "$APP_PATH"
           xcrun simctl launch "$DEVICE_ID" com.hesapmakinesiplus.app
           sleep 3
           xcrun simctl terminate "$DEVICE_ID" com.hesapmakinesiplus.app || true
           xcrun simctl shutdown "$DEVICE_ID" || true
 
-      - name: Build iosApp for iOS Device (unsigned archive check)
+      - name: Build iosApp for iOS Device (unsigned Release archive check)
         run: |
+          set -euo pipefail
           xcodebuild \
             -project iosApp/iosApp.xcodeproj \
             -scheme iosApp \
@@ -73,3 +89,34 @@ jobs:
             -configuration Release \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Upload iOS test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-test-reports
+          path: |
+            composeApp/build/reports/tests/
+            composeApp/build/test-results/
+
+  android-build-and-unit-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle with cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests and assemble Android APK & AAB
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew :composeApp:compileAndroidMain :androidApp:testDebugUnitTest :androidApp:assembleDebug :androidApp:assembleRelease :androidApp:bundleRelease --console=plain
