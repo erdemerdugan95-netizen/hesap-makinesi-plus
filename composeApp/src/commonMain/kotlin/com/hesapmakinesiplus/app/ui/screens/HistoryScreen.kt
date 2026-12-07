@@ -1,9 +1,5 @@
 package com.hesapmakinesiplus.app.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -56,13 +51,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hesapmakinesiplus.app.domain.model.CalculatorMode
 import com.hesapmakinesiplus.app.domain.model.HistoryItem
+import com.hesapmakinesiplus.app.platform.PlatformServices
+import com.hesapmakinesiplus.app.platform.rememberPlatformServices
 import com.hesapmakinesiplus.app.ui.components.SubScreenTopBar
 import com.hesapmakinesiplus.app.ui.strings.AppStrings
 import com.hesapmakinesiplus.app.ui.theme.LocalPlusPalette
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
 
 @Composable
 fun HistoryScreen(
@@ -74,7 +67,7 @@ fun HistoryScreen(
     onBack: () -> Unit
 ) {
     val palette = LocalPlusPalette.current
-    val context = LocalContext.current
+    val platformServices = rememberPlatformServices()
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -210,7 +203,7 @@ fun HistoryScreen(
             }
         } else {
             val grouped = remember(filtered, strings) {
-                groupHistoryByDay(filtered, strings)
+                groupHistoryByDay(filtered, strings, platformServices)
             }
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -231,11 +224,10 @@ fun HistoryScreen(
                         HistoryItemCard(
                             item = item,
                             strings = strings,
+                            platformServices = platformServices,
                             onSelect = { onSelectItem(item) },
                             onCopy = {
-                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("result", item.result))
-                                Toast.makeText(context, strings.copiedToClipboard, Toast.LENGTH_SHORT).show()
+                                platformServices.copyToClipboard("result", item.result, strings.copiedToClipboard)
                             },
                             onDelete = { onDeleteItem(item.id) }
                         )
@@ -278,6 +270,7 @@ fun HistoryScreen(
 private fun HistoryItemCard(
     item: HistoryItem,
     strings: AppStrings,
+    platformServices: PlatformServices,
     onSelect: () -> Unit,
     onCopy: () -> Unit,
     onDelete: () -> Unit
@@ -285,7 +278,7 @@ private fun HistoryItemCard(
     val palette = LocalPlusPalette.current
     val shape = RoundedCornerShape(18.dp)
     val timeText = remember(item.timestampMillis) {
-        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(item.timestampMillis))
+        platformServices.formatHourMinute(item.timestampMillis)
     }
 
     Column(
@@ -372,14 +365,10 @@ private fun HistoryItemCard(
 
 private fun groupHistoryByDay(
     items: List<HistoryItem>,
-    strings: AppStrings
+    strings: AppStrings,
+    platformServices: PlatformServices
 ): List<Pair<String, List<HistoryItem>>> {
-    val cal = Calendar.getInstance()
-    cal.set(Calendar.HOUR_OF_DAY, 0)
-    cal.set(Calendar.MINUTE, 0)
-    cal.set(Calendar.SECOND, 0)
-    cal.set(Calendar.MILLISECOND, 0)
-    val startOfToday = cal.timeInMillis
+    val startOfToday = platformServices.startOfTodayMillis()
     val startOfYesterday = startOfToday - 86_400_000L
 
     val todayList = mutableListOf<HistoryItem>()

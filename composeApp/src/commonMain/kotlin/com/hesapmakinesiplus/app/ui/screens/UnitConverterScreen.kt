@@ -1,9 +1,5 @@
 package com.hesapmakinesiplus.app.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,7 +43,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -60,6 +55,7 @@ import com.hesapmakinesiplus.app.domain.engine.UnitConverterEngine
 import com.hesapmakinesiplus.app.domain.model.AppLanguage
 import com.hesapmakinesiplus.app.domain.model.UnitCategory
 import com.hesapmakinesiplus.app.domain.model.UnitDef
+import com.hesapmakinesiplus.app.platform.rememberPlatformServices
 import com.hesapmakinesiplus.app.ui.components.SubScreenTopBar
 import com.hesapmakinesiplus.app.ui.strings.AppStrings
 import com.hesapmakinesiplus.app.ui.theme.LocalPlusPalette
@@ -71,7 +67,7 @@ fun UnitConverterScreen(
     onBack: () -> Unit
 ) {
     val palette = LocalPlusPalette.current
-    val context = LocalContext.current
+    val platformServices = rememberPlatformServices()
 
     var selectedCategory by rememberSaveable { mutableStateOf(UnitCategory.LENGTH) }
     val units = remember(selectedCategory) { UnitConverterEngine.unitsForCategory(selectedCategory) }
@@ -220,9 +216,7 @@ fun UnitConverterScreen(
                         .background(palette.displayBrush)
                         .border(1.dp, palette.displayBorder, cardShape)
                         .clickable {
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("unit", formatted))
-                            Toast.makeText(context, strings.copiedToClipboard, Toast.LENGTH_SHORT).show()
+                            platformServices.copyToClipboard("unit", formatted, strings.copiedToClipboard)
                         }
                         .padding(16.dp)
                 ) {

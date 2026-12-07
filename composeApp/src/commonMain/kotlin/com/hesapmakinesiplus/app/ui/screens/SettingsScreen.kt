@@ -1,9 +1,5 @@
 package com.hesapmakinesiplus.app.ui.screens
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
-import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -60,7 +56,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
@@ -68,11 +63,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hesapmakinesiplus.app.domain.model.AppLanguage
 import com.hesapmakinesiplus.app.domain.model.AppThemeMode
+import com.hesapmakinesiplus.app.platform.rememberPlatformServices
 import com.hesapmakinesiplus.app.ui.components.AppLogoIcon
 import com.hesapmakinesiplus.app.ui.components.CrownIcon
 import com.hesapmakinesiplus.app.ui.components.SubScreenTopBar
@@ -80,6 +75,7 @@ import com.hesapmakinesiplus.app.ui.strings.AppStrings
 import com.hesapmakinesiplus.app.ui.strings.TurkishStrings
 import com.hesapmakinesiplus.app.ui.theme.HesapMakinesiPlusTheme
 import com.hesapmakinesiplus.app.ui.theme.LocalPlusPalette
+import androidx.compose.ui.tooling.preview.Preview
 
 private enum class SettingsDialog {
     LANGUAGE,
@@ -109,7 +105,7 @@ fun SettingsScreen(
     onConsumePlusModalTrigger: () -> Unit = {}
 ) {
     val palette = LocalPlusPalette.current
-    val context = LocalContext.current
+    val platformServices = rememberPlatformServices()
     var activeDialog by rememberSaveable(openPlusModalTrigger) {
         mutableStateOf(if (openPlusModalTrigger) SettingsDialog.PREMIUM else null)
     }
@@ -206,26 +202,18 @@ fun SettingsScreen(
                 icon = Icons.Outlined.StarOutline,
                 title = strings.settingsRateApp,
                 onClick = {
-                    val pkg = context.packageName
-                    try {
-                        context.startActivity(
-                            Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg"))
-                        )
-                    } catch (_: ActivityNotFoundException) {
-                        Toast.makeText(context, strings.rateAppFeedback, Toast.LENGTH_SHORT).show()
-                    }
+                    platformServices.openStoreReview(strings.rateAppFeedback)
                 }
             )
             SettingsRowCard(
                 icon = Icons.Outlined.Share,
                 title = strings.settingsShareApp,
                 onClick = {
-                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_SUBJECT, "${strings.appTitleMain} ${strings.appTitleBadge}")
-                        putExtra(Intent.EXTRA_TEXT, strings.shareMessage)
-                    }
-                    context.startActivity(Intent.createChooser(shareIntent, strings.settingsShareApp))
+                    platformServices.shareText(
+                        subject = "${strings.appTitleMain} ${strings.appTitleBadge}",
+                        text = strings.shareMessage,
+                        chooserTitle = strings.settingsShareApp
+                    )
                 }
             )
             SettingsRowCard(
@@ -479,15 +467,11 @@ fun SettingsScreen(
                 text = { Text(strings.contactBody, color = palette.textSecondary, fontSize = 14.sp) },
                 confirmButton = {
                     TextButton(onClick = {
-                        val intent = Intent(Intent.ACTION_SENDTO).apply {
-                            data = Uri.parse("mailto:destekhesapmakinesiplus@gmail.com")
-                            putExtra(Intent.EXTRA_SUBJECT, "${strings.appTitleMain} ${strings.appTitleBadge}")
-                        }
-                        try {
-                            context.startActivity(intent)
-                        } catch (_: Exception) {
-                            Toast.makeText(context, "destekhesapmakinesiplus@gmail.com", Toast.LENGTH_SHORT).show()
-                        }
+                        platformServices.openSupportEmail(
+                            email = "destekhesapmakinesiplus@gmail.com",
+                            subject = "${strings.appTitleMain} ${strings.appTitleBadge}",
+                            fallbackToast = "destekhesapmakinesiplus@gmail.com"
+                        )
                         activeDialog = null
                     }) {
                         Text(strings.contactSendEmail, color = palette.accentPurple, fontWeight = FontWeight.Bold)

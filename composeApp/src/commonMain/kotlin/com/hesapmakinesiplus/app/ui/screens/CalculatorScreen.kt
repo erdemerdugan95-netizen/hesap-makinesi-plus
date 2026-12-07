@@ -1,9 +1,5 @@
 package com.hesapmakinesiplus.app.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -47,13 +43,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -61,7 +55,9 @@ import androidx.compose.ui.unit.sp
 import com.hesapmakinesiplus.app.domain.engine.NumberFormatter
 import com.hesapmakinesiplus.app.domain.model.AngleMode
 import com.hesapmakinesiplus.app.domain.model.AppLanguage
+import com.hesapmakinesiplus.app.platform.rememberPlatformServices
 import com.hesapmakinesiplus.app.ui.CalculatorUiState
+import androidx.compose.ui.tooling.preview.Preview
 import com.hesapmakinesiplus.app.ui.components.BackspaceTagIcon
 import com.hesapmakinesiplus.app.ui.components.CalculatorKey
 import com.hesapmakinesiplus.app.ui.components.KeypadButtonStyle
@@ -92,7 +88,7 @@ fun CalculatorScreen(
     onSettingsClick: () -> Unit
 ) {
     val palette = LocalPlusPalette.current
-    val context = LocalContext.current
+    val platformServices = rememberPlatformServices()
     val fontScale = LocalDensity.current.fontScale
     val decimalLabel = NumberFormatter.decimalSeparator(language).toString()
 
@@ -156,7 +152,7 @@ fun CalculatorScreen(
                             onToggleScientific = onToggleScientific,
                             onToggleAngleMode = onToggleAngleMode,
                             onCopyResult = {
-                                copyResultToClipboard(context, state.displayResult, strings.copiedToClipboard)
+                                platformServices.copyToClipboard("result", state.displayResult, strings.copiedToClipboard)
                             }
                         )
 
@@ -264,7 +260,7 @@ fun CalculatorScreen(
                         onToggleScientific = onToggleScientific,
                         onToggleAngleMode = onToggleAngleMode,
                         onCopyResult = {
-                            copyResultToClipboard(context, state.displayResult, strings.copiedToClipboard)
+                            platformServices.copyToClipboard("result", state.displayResult, strings.copiedToClipboard)
                         }
                     )
 
@@ -312,12 +308,6 @@ fun CalculatorScreen(
             }
         }
     }
-}
-
-private fun copyResultToClipboard(context: Context, value: String, toastMessage: String) {
-    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    cm.setPrimaryClip(ClipData.newPlainText("result", value))
-    Toast.makeText(context, toastMessage, Toast.LENGTH_SHORT).show()
 }
 
 @Composable

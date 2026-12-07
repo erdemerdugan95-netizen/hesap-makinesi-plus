@@ -1,9 +1,5 @@
 package com.hesapmakinesiplus.app.ui.screens
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,7 +48,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -60,17 +55,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.hesapmakinesiplus.app.data.remote.CurrencyRepository
 import com.hesapmakinesiplus.app.domain.engine.NumberFormatter
 import com.hesapmakinesiplus.app.domain.model.AppLanguage
+import com.hesapmakinesiplus.app.domain.model.CurrencyCatalog
 import com.hesapmakinesiplus.app.domain.model.CurrencyInfo
 import com.hesapmakinesiplus.app.domain.model.ExchangeRatesState
+import com.hesapmakinesiplus.app.platform.rememberPlatformServices
 import com.hesapmakinesiplus.app.ui.components.SubScreenTopBar
 import com.hesapmakinesiplus.app.ui.strings.AppStrings
 import com.hesapmakinesiplus.app.ui.theme.LocalPlusPalette
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,14 +78,14 @@ fun CurrencyConverterScreen(
     onBack: () -> Unit
 ) {
     val palette = LocalPlusPalette.current
-    val context = LocalContext.current
+    val platformServices = rememberPlatformServices()
 
     var amountText by rememberSaveable { mutableStateOf("") }
     var fromCode by rememberSaveable { mutableStateOf(initialPair.first) }
     var toCode by rememberSaveable { mutableStateOf(initialPair.second) }
     var pickingForSource by rememberSaveable { mutableStateOf<Boolean?>(null) }
 
-    val currencies = CurrencyRepository.SUPPORTED_CURRENCIES
+    val currencies = CurrencyCatalog.SUPPORTED_CURRENCIES
     val fromInfo = currencies.firstOrNull { it.code == fromCode } ?: currencies.first()
     val toInfo = currencies.firstOrNull { it.code == toCode } ?: currencies[1]
 
@@ -106,7 +99,7 @@ fun CurrencyConverterScreen(
 
     val statusTime = remember(ratesState.lastUpdatedMillis) {
         if (ratesState.lastUpdatedMillis > 0L) {
-            SimpleDateFormat("dd.MM HH:mm", Locale.getDefault()).format(Date(ratesState.lastUpdatedMillis))
+            platformServices.formatMonthDayHourMinute(ratesState.lastUpdatedMillis)
         } else {
             "—"
         }
@@ -287,9 +280,7 @@ fun CurrencyConverterScreen(
                         .background(palette.displayBrush)
                         .border(1.dp, palette.displayBorder, cardShape)
                         .clickable {
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cm.setPrimaryClip(ClipData.newPlainText("currency", formattedOut))
-                            Toast.makeText(context, strings.copiedToClipboard, Toast.LENGTH_SHORT).show()
+                            platformServices.copyToClipboard("currency", formattedOut, strings.copiedToClipboard)
                         }
                         .padding(16.dp)
                 ) {
