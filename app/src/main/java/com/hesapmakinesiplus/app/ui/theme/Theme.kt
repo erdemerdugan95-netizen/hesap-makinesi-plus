@@ -49,7 +49,7 @@ data class PlusPalette(
         get() = Brush.linearGradient(listOf(opGradientTop, opGradientBottom))
 
     val logoBrush: Brush
-        get() = Brush.linearGradient(listOf(Color(0xFF7D2BE8), Color(0xFF5D13D8), Color(0xFF4703BE)))
+        get() = Brush.linearGradient(listOf(Color(0xFF9D2FFF), Color(0xFF7F16F7), Color(0xFF5E00DC)))
 
     val plusBadgeBrush: Brush
         get() = Brush.horizontalGradient(listOf(badgeBgStart, badgeBgEnd))

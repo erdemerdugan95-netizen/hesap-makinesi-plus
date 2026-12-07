@@ -276,7 +276,7 @@ fun SettingsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    AppLogoIcon(size = 54.dp, cornerRadius = 14.dp)
+                    AppLogoIcon(size = 54.dp, cornerRadius = 17.dp)
                     Spacer(modifier = Modifier.width(14.dp))
                     Column {
                         Text(

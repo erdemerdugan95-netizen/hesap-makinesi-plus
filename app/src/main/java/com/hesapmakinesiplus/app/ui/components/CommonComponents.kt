@@ -120,92 +120,146 @@ fun AmbientBackground(
 }
 
 /**
- * Exact rounded-square purple gradient app icon with 2x2 (+, -, ×, =) symbols.
+ * Oval-rounded dark backdrop with sweeping purple crescent waves and centered rounded
+ * purple calculator card (+, -, ×, =) matching the app launcher icon 1:1.
  */
 @Composable
 fun AppLogoIcon(
     size: Dp = 46.dp,
-    cornerRadius: Dp = 13.dp
+    cornerRadius: Dp = 15.dp
 ) {
     val palette = LocalPlusPalette.current
+    val outerCorner = maxOf(cornerRadius, size * 0.30f)
     Box(
         modifier = Modifier
             .size(size)
             .shadow(
                 elevation = 8.dp,
-                shape = RoundedCornerShape(cornerRadius),
+                shape = RoundedCornerShape(outerCorner),
                 ambientColor = palette.purpleShadowColor,
                 spotColor = palette.purpleShadowColor
             )
-            .clip(RoundedCornerShape(cornerRadius))
-            .background(palette.logoBrush),
+            .clip(RoundedCornerShape(outerCorner))
+            .background(Color(0xFF05020A)),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize().padding(size * 0.24f)) {
-            val s = this.size.minDimension
-            val strokeW = s * 0.135f
-            val c1 = s * 0.24f
-            val c2 = s * 0.76f
-            val r = s * 0.145f
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = this.size.width
+            val h = this.size.height
 
-            // Top-left: +
-            drawLine(
-                color = Color.White,
-                start = Offset(c1 - r, c1),
-                end = Offset(c1 + r, c1),
-                strokeWidth = strokeW,
-                cap = StrokeCap.Round
-            )
-            drawLine(
-                color = Color.White,
-                start = Offset(c1, c1 - r),
-                end = Offset(c1, c1 + r),
-                strokeWidth = strokeW,
-                cap = StrokeCap.Round
+            // Subtle central deep-violet aura
+            drawRect(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF240948), Color(0xFF0E041C), Color(0xFF05020A)),
+                    center = Offset(w * 0.5f, h * 0.5f),
+                    radius = w * 0.65f
+                )
             )
 
-            // Top-right: -
-            drawLine(
-                color = Color.White,
-                start = Offset(c2 - r, c1),
-                end = Offset(c2 + r, c1),
-                strokeWidth = strokeW,
-                cap = StrokeCap.Round
+            // Top-left sweeping purple wave
+            val topWave = Path().apply {
+                moveTo(0f, 0f)
+                lineTo(w * 0.62f, 0f)
+                cubicTo(w * 0.36f, h * 0.14f, w * 0.14f, h * 0.36f, 0f, h * 0.62f)
+                close()
+            }
+            drawPath(
+                path = topWave,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFFB14DFF), Color(0xFF891DF8), Color(0xFF5104BF)),
+                    start = Offset(0f, 0f),
+                    end = Offset(w * 0.45f, h * 0.45f)
+                )
             )
 
-            // Bottom-left: ×
+            // Bottom-right sweeping purple wave
+            val bottomWave = Path().apply {
+                moveTo(w, h)
+                lineTo(w * 0.38f, h)
+                cubicTo(w * 0.64f, h * 0.86f, w * 0.86f, h * 0.64f, w, h * 0.38f)
+                close()
+            }
+            drawPath(
+                path = bottomWave,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFFB556FF), Color(0xFF8B1FFA), Color(0xFF5004BD)),
+                    start = Offset(w, h),
+                    end = Offset(w * 0.55f, h * 0.55f)
+                )
+            )
+
+            // Centered oval-rounded purple calculator card
+            val cardPad = w * 0.175f
+            val cardSize = w - cardPad * 2f
+            val cardCorner = CornerRadius(cardSize * 0.20f, cardSize * 0.20f)
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFFB556FF), Color(0xFF8619F9), Color(0xFF5900D6)),
+                    start = Offset(cardPad, cardPad),
+                    end = Offset(cardPad + cardSize, cardPad + cardSize)
+                ),
+                topLeft = Offset(cardPad, cardPad),
+                size = Size(cardSize, cardSize),
+                cornerRadius = cardCorner
+            )
+
+            // Inner display + 2x2 grid inside the calculator card
+            val innerPad = cardSize * 0.11f
+            val ix = cardPad + innerPad
+            val iy = cardPad + innerPad
+            val iw = cardSize - innerPad * 2f
+            val ih = cardSize - innerPad * 2f
+            val gap = iw * 0.07f
+            val keyDark = Color(0xFF09080E)
+            val keyCorner = CornerRadius(iw * 0.14f, iw * 0.14f)
+
+            val displayH = ih * 0.27f
+            drawRoundRect(
+                color = keyDark,
+                topLeft = Offset(ix, iy),
+                size = Size(iw, displayH),
+                cornerRadius = keyCorner
+            )
+
+            val gridTop = iy + displayH + gap
+            val btnW = (iw - gap) / 2f
+            val btnH = (ih - displayH - gap * 2f) / 2f
+            val row2Top = gridTop + btnH + gap
+            val col2Left = ix + btnW + gap
+
+            drawRoundRect(color = keyDark, topLeft = Offset(ix, gridTop), size = Size(btnW, btnH), cornerRadius = keyCorner)
+            drawRoundRect(color = keyDark, topLeft = Offset(col2Left, gridTop), size = Size(btnW, btnH), cornerRadius = keyCorner)
+            drawRoundRect(color = keyDark, topLeft = Offset(ix, row2Top), size = Size(btnW, btnH), cornerRadius = keyCorner)
+
+            drawRoundRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFFD89CFF), Color(0xFF9C30FF), Color(0xFF6D07EB)),
+                    start = Offset(col2Left + btnW, row2Top),
+                    end = Offset(col2Left, row2Top + btnH)
+                ),
+                topLeft = Offset(col2Left, row2Top),
+                size = Size(btnW, btnH),
+                cornerRadius = keyCorner
+            )
+
+            val strokeW = minOf(btnW, btnH) * 0.17f
+            val r = minOf(btnW, btnH) * 0.25f
+            val c1x = ix + btnW * 0.5f
+            val c2x = col2Left + btnW * 0.5f
+            val r1y = gridTop + btnH * 0.5f
+            val r2y = row2Top + btnH * 0.5f
+
+            drawLine(Color.White, Offset(c1x - r, r1y), Offset(c1x + r, r1y), strokeW, StrokeCap.Round)
+            drawLine(Color.White, Offset(c1x, r1y - r), Offset(c1x, r1y + r), strokeW, StrokeCap.Round)
+            drawLine(Color.White, Offset(c2x - r, r1y), Offset(c2x + r, r1y), strokeW, StrokeCap.Round)
+
             val xr = r * 0.85f
-            drawLine(
-                color = Color.White,
-                start = Offset(c1 - xr, c2 - xr),
-                end = Offset(c1 + xr, c2 + xr),
-                strokeWidth = strokeW,
-                cap = StrokeCap.Round
-            )
-            drawLine(
-                color = Color.White,
-                start = Offset(c1 + xr, c2 - xr),
-                end = Offset(c1 - xr, c2 + xr),
-                strokeWidth = strokeW,
-                cap = StrokeCap.Round
-            )
+            drawLine(Color.White, Offset(c1x - xr, r2y - xr), Offset(c1x + xr, r2y + xr), strokeW, StrokeCap.Round)
+            drawLine(Color.White, Offset(c1x + xr, r2y - xr), Offset(c1x - xr, r2y + xr), strokeW, StrokeCap.Round)
 
-            // Bottom-right: =
             val eqGap = r * 0.48f
-            drawLine(
-                color = Color.White,
-                start = Offset(c2 - r, c2 - eqGap),
-                end = Offset(c2 + r, c2 - eqGap),
-                strokeWidth = strokeW,
-                cap = StrokeCap.Round
-            )
-            drawLine(
-                color = Color.White,
-                start = Offset(c2 - r, c2 + eqGap),
-                end = Offset(c2 + r, c2 + eqGap),
-                strokeWidth = strokeW,
-                cap = StrokeCap.Round
-            )
+            drawLine(Color.White, Offset(c2x - r, r2y - eqGap), Offset(c2x + r, r2y - eqGap), strokeW, StrokeCap.Round)
+            drawLine(Color.White, Offset(c2x - r, r2y + eqGap), Offset(c2x + r, r2y + eqGap), strokeW, StrokeCap.Round)
         }
     }
 }
