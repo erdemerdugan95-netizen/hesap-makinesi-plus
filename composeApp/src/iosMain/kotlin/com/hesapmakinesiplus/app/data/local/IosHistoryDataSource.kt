@@ -28,9 +28,10 @@ import platform.Foundation.NSFileManager
 import platform.Foundation.NSLock
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
+import cnames.structs.sqlite3
+import cnames.structs.sqlite3_stmt
 import sqlite3.SQLITE_OK
 import sqlite3.SQLITE_ROW
-import sqlite3.sqlite3
 import sqlite3.sqlite3_bind_int64
 import sqlite3.sqlite3_bind_text
 import sqlite3.sqlite3_close
@@ -41,7 +42,6 @@ import sqlite3.sqlite3_finalize
 import sqlite3.sqlite3_open
 import sqlite3.sqlite3_prepare_v2
 import sqlite3.sqlite3_step
-import sqlite3.sqlite3_stmt
 
 /**
  * iOS native SQLite implementation of [HistoryDataSource] via `sqlite3` C-interop.
@@ -68,7 +68,7 @@ class IosHistoryDataSource : HistoryDataSource {
         }
     }
 
-    override suspend fun insert(expression: String, result: String, mode: CalculatorMode) =
+    override suspend fun insert(expression: String, result: String, mode: CalculatorMode) {
         withContext(Dispatchers.Default) {
             withDb { db ->
                 ensureSchema(db)
@@ -94,34 +94,39 @@ class IosHistoryDataSource : HistoryDataSource {
                 refreshFlowSync(db)
             }
         }
+    }
 
-    override suspend fun deleteById(id: Long) = withContext(Dispatchers.Default) {
-        withDb { db ->
-            ensureSchema(db)
-            memScoped {
-                val stmtPtr = alloc<CPointerVar<sqlite3_stmt>>()
-                val sql = "DELETE FROM $TABLE_HISTORY WHERE $COL_ID = ?;"
-                if (sqlite3_prepare_v2(db, sql, -1, stmtPtr.ptr, null) == SQLITE_OK) {
-                    val stmt = stmtPtr.value
-                    if (stmt != null) {
-                        try {
-                            sqlite3_bind_int64(stmt, 1, id)
-                            sqlite3_step(stmt)
-                        } finally {
-                            sqlite3_finalize(stmt)
+    override suspend fun deleteById(id: Long) {
+        withContext(Dispatchers.Default) {
+            withDb { db ->
+                ensureSchema(db)
+                memScoped {
+                    val stmtPtr = alloc<CPointerVar<sqlite3_stmt>>()
+                    val sql = "DELETE FROM $TABLE_HISTORY WHERE $COL_ID = ?;"
+                    if (sqlite3_prepare_v2(db, sql, -1, stmtPtr.ptr, null) == SQLITE_OK) {
+                        val stmt = stmtPtr.value
+                        if (stmt != null) {
+                            try {
+                                sqlite3_bind_int64(stmt, 1, id)
+                                sqlite3_step(stmt)
+                            } finally {
+                                sqlite3_finalize(stmt)
+                            }
                         }
                     }
                 }
+                refreshFlowSync(db)
             }
-            refreshFlowSync(db)
         }
     }
 
-    override suspend fun clearAll() = withContext(Dispatchers.Default) {
-        withDb { db ->
-            ensureSchema(db)
-            sqlite3_exec(db, "DELETE FROM $TABLE_HISTORY;", null, null, null)
-            refreshFlowSync(db)
+    override suspend fun clearAll() {
+        withContext(Dispatchers.Default) {
+            withDb { db ->
+                ensureSchema(db)
+                sqlite3_exec(db, "DELETE FROM $TABLE_HISTORY;", null, null, null)
+                refreshFlowSync(db)
+            }
         }
     }
 
